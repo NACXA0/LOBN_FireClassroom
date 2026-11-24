@@ -1,0 +1,38 @@
+# 公网：云服务器上的消防教室
+# 用法（在 deploy/ 目录）：caddy run --config Caddyfile.public
+# 先构建：cd ../admin && bun run build
+# 可选：OFFICE_EGRESS_IP=x.x.x.x/32 限制 /internal/*
+
+{
+	email admin@aleedu.com
+}
+
+fireclassroom.aleedu.com {
+	encode gzip
+
+	# 管理后台静态（Vite base=/admin/）
+	handle /admin* {
+		root * ../admin/dist
+		uri strip_prefix /admin
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 总控出站 HMAC；可加办公室出口 IP 白名单
+	@internal path /internal*
+	handle @internal {
+		@deny not remote_ip {$OFFICE_EGRESS_IP:0.0.0.0/0}
+		respond @deny "forbidden" 403
+		reverse_proxy 127.0.0.1:8900
+	}
+
+	handle /api* {
+		reverse_proxy 127.0.0.1:8900
+	}
+
+	handle /health {
+		reverse_proxy 127.0.0.1:8900
+	}
+
+	respond "消防教室云端" 200
+}

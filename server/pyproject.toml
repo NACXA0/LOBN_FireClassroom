@@ -1,0 +1,41 @@
+[project]
+name = "lobn-fireclassroom-server"
+version = "0.1.0"
+description = "消防教室云端：预约/时长/营销/授权发件箱（不控门）"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlmodel>=0.0.22",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6",
+    "loguru>=0.7",
+    "httpx>=0.28",
+    "pyyaml>=6.0",
+    "python-multipart>=0.0.18",
+    "pyjwt>=2.10",
+    "cryptography>=44.0",
+    "aiosqlite>=0.20",
+    "greenlet>=3.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py314"

@@ -1,8 +1,4 @@
 {
-    "navigationBarTitleText": "团购验券",
-    "usingComponents": {
-      "van-overlay": "@vant/weapp/overlay/index"
-    },
-    "navigationBarBackgroundColor": "#5AAB6E",
-    "navigationBarTextStyle": "white"
-  }
+  "navigationBarTitleText": "券码核销",
+  "usingComponents": {}
+}

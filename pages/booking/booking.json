@@ -1,6 +1,4 @@
 {
-  "usingComponents": {
-    "van-search": "@vant/weapp/search/index",
-    "custom-tabbar": "../../custom-tab-bar"
-  }
+  "navigationBarTitleText": "提交预约",
+  "usingComponents": {}
 }

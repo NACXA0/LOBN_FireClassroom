@@ -1,168 +1,40 @@
 {
   "pages": [
-    "pages/doorList/doorList",
     "pages/index/index",
-    "pages/shop/shop",
-    "pages/doorSubmit/doorSubmit",
-    "pages/door/door",
-    "pages/doorSelect/doorSelect",
-    "pages/user/user",
-    "pages/join/join",
-    "pages/tuangou/tuangou",
-    "pages/getBalance/getBalance",
-    "pages/orderDetail/orderDetail",
-    "pages/changeDoor/changeDoor",
-    "pages/orderSubmit/orderSubmit",
-    "pages/coupon/coupon",
-    "pages/doorDetail/doorDetail",
-    "pages/recharge/recharge",
-    "pages/orderList/orderList",
-    "pages/location/location",
-    "pages/setUserInfo/setUserInfo",
-    "pages/login/login",
     "pages/booking/booking",
-    "pages/roomRenew/roomRenew",
-    "pages/map/map",
-    "pages/pay/pay",
-    "pages/couponActive/index",
-    "pages/inventory/index",
-    "pages/coupon/lottery",
-    "pages/ktv/index",
-    "pages/game/index",
-    "pages/game/room"
+    "pages/orderList/orderList",
+    "pages/user/user",
+    "pages/login/login",
+    "pages/faceEnroll/faceEnroll",
+    "pages/recharge/recharge",
+    "pages/tuangou/tuangou"
   ],
-  "subpackages": [
-    {
-      "root": "packageA",
-      "name": "p1",
-      "pages": [
-        "pages/admin/admin",
-        "pages/doorManage/doorManage",
-        "pages/noticeManage/noticeManage",
-        "pages/doorPosition/doorPosition",
-        "pages/vipBlacklist/vipBlacklist",
-        "pages/statics/statics",
-        "pages/setVip/setVip",
-        "pages/cleaner/cleaner",
-        "pages/setCoupon/setCoupon",
-        "pages/setStore/setStore",
-        "pages/setDoorInfo/setDoorInfo",
-        "pages/setStoreInfo/setStoreInfo",
-        "pages/setCouponInfo/setCouponInfo",
-        "pages/SetOrder/SetOrder",
-        "pages/placeOrder/placeOrder",
-        "pages/setDiscount/setDiscount",
-        "pages/setDoorList/setDoorList",
-        "pages/taskStatics/taskStatics",
-        "pages/task/task",
-        "pages/taskDetail/taskDetail",
-        "pages/taskSettle/taskSettle",
-        "pages/scanQr/scanQr",
-        "pages/taskManager/taskManager",
-        "pages/deviceList/deviceList",
-        "pages/packageManagement/packageManagement",
-        "pages/editPages/editPages",
-        "pages/roomList/roomList",
-        "pages/setStoreSound/setStoreSound",
-        "pages/faceRecord/faceRecord",
-        "pages/guide/guide",
-        "pages/meituanreserve/meituanreserve",
-        "pages/pushrule/pushrule",
-        "pages/faceBlacklist/faceBlacklist",
-        "pages/addLock/addLock",
-        "pages/productManage/productManage",
-        "pages/addProduct/addProduct",
-        "pages/goodsKindManage/goodsKindManage",
-        "pages/bleList/bleList",
-        "pages/configGateWay/index",
-        "pages/vipDetail/vipDetail",
-        "pages/ydCancel/index",
-        "pages/vipConfig/vipConfig",
-        "pages/vipList/vipList",
-        "pages/configPrePay/configPrePay",
-        "pages/configLockWifi/index",
-        "pages/setTemplate/index",
-        "pages/payOrder/index",
-        "pages/lottery/index",
-        "pages/tuangou/tuangou",
-        "pages/tuangou/yuding",
-        "pages/tuangou/index",
-        "pages/yeepay/index",
-        "pages/tuangou/mtRoomType",
-        "pages/tuangou/mtPackage",
-        "pages/help/help",
-        "pages/myBalance/myBalance",
-        "pages/productOrder/productOrder",
-        "pages/productOrderInfo/productOrderInfo",
-        "pages/verifyRecord/verifyRecord"
-      ]
-    },
-    {
-      "root": "inventory",
-      "name": "p2",
-      "pages": [
-        "pages/goods/index",
-        "pages/detail/index"
-      ]
-    }
-  ],
-  "preloadRule": {
-    "pages/user/user": {
-      "packages": [
-        "p1",
-        "p2"
-      ],
-      "network": "all"
-    }
-  },
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#fff",
-    "navigationBarTitleText": "闪订-智慧门店",
+    "navigationBarTitleText": "消防教室",
     "navigationBarTextStyle": "black"
   },
-  "plugins": {
-    "myPlugin": {
-      "version": "3.3.0",
-      "provider": "wx43d5971c94455481"
-    },
-    "WechatSI": {
-      "version": "0.3.10",
-      "provider": "wx069ba97219f66d99"
-    }
-  },
   "tabBar": {
-    "selectedColor": "#5AAB6E",
+    "selectedColor": "#0f766e",
     "color": "#BCBCBC",
     "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
+        "text": "预约",
         "iconPath": "pages/static/icon/home.png",
         "selectedIconPath": "pages/static/icon/home-in.png"
       },
       {
-        "pagePath": "pages/recharge/recharge",
-        "text": "优惠中心",
-        "iconPath": "pages/static/icon/bar-coupon.png",
-        "selectedIconPath": "pages/static/icon/coupon-in.png"
-      },
-      {
-        "pagePath": "pages/ktv/index",
-        "text": "手机点歌",
-        "iconPath": "pages/static/icon/ktv.png",
-        "selectedIconPath": "pages/static/icon/ktv-in.png"
-      },
-      {
         "pagePath": "pages/orderList/orderList",
-        "text": "我的订单",
+        "text": "订单",
         "iconPath": "pages/static/icon/order.png",
         "selectedIconPath": "pages/static/icon/order-in.png"
       },
       {
         "pagePath": "pages/user/user",
-        "text": "个人中心",
+        "text": "我的",
         "iconPath": "pages/static/icon/my.png",
         "selectedIconPath": "pages/static/icon/my-in.png"
       }
@@ -171,36 +43,12 @@
   "sitemapLocation": "sitemap.json",
   "usingComponents": {
     "van-button": "@vant/weapp/button/index",
-    "van-dialog": "@vant/weapp/dialog/index",
-    "van-stepper": "@vant/weapp/stepper/index",
     "van-cell": "@vant/weapp/cell/index",
     "van-cell-group": "@vant/weapp/cell-group/index",
-    "van-action-sheet": "@vant/weapp/action-sheet/index",
-    "van-calendar": "@vant/weapp/calendar/index",
     "van-field": "@vant/weapp/field/index",
-    "van-picker": "@vant/weapp/picker/index",
-    "van-dropdown-menu": "@vant/weapp/dropdown-menu/index",
-    "van-dropdown-item": "@vant/weapp/dropdown-item/index",
-    "van-uploader": "@vant/weapp/uploader/index",
-    "van-search": "@vant/weapp/search/index",
+    "van-dialog": "@vant/weapp/dialog/index",
+    "van-toast": "@vant/weapp/toast/index",
     "van-tag": "@vant/weapp/tag/index",
-    "van-datetime-picker": "@vant/weapp/datetime-picker/index",
-    "van-tab": "@vant/weapp/tab/index",
-    "van-tabs": "@vant/weapp/tabs/index",
-    "van-popup": "@vant/weapp/popup/index",
-    "van-icon": "@vant/weapp/icon/index",
-    "iconfont": "./iconfont/iconfont"
-  },
-  "requiredPrivateInfos": [
-    "getLocation",
-    "chooseLocation"
-  ],
-  "permission": {
-    "scope.userLocation": {
-      "desc": "小程序需要使用定位功能"
-    },
-    "scope.nfc": {
-      "desc": "用于读取和写入NFC标签"
-    }
+    "van-empty": "@vant/weapp/empty/index"
   }
 }

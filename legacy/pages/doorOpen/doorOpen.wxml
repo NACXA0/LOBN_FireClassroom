@@ -1,0 +1,11 @@
+<view class="wrap">
+  <view class="title">请求开启里门</view>
+  <view class="tip">不会直连门禁。仅控制里门；大门状态只展示，与本教室预约无关。</view>
+  <view class="doors">
+    <view class="door">大门：{{gateText}}</view>
+    <view class="door">里门：{{innerText}}</view>
+  </view>
+  <button type="primary" bindtap="onRequestOpen" loading="{{busy}}">请求开启里门</button>
+  <view class="msg" wx:if="{{reason}}">{{reason}}</view>
+  <view class="msg" wx:if="{{grantId}}">授权单：{{grantId}}</view>
+</view>

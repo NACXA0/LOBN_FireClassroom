@@ -1,8 +1,4 @@
 {
-  "navigationStyle": "custom",
-  "navigationBarTextStyle": "white",
-  "usingComponents": {
-    "van-search": "@vant/weapp/search/index",
-    "custom-tabbar": "../../custom-tab-bar"
-  }
+  "navigationBarTitleText": "预约",
+  "usingComponents": {}
 }

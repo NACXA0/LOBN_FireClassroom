@@ -1,0 +1,146 @@
+import hashlib
+import hmac
+import time
+import uuid
+
+import pytest
+
+
+def _hmac_headers(secret: str, method: str, path: str, body: bytes = b"") -> dict:
+    ts = str(int(time.time()))
+    nonce = str(uuid.uuid4())
+    digest = hashlib.sha256(body).hexdigest()
+    payload = f"{ts}\n{nonce}\n{method.upper()}\n{path}\n{digest}"
+    sig = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return {
+        "X-Lobn-Timestamp": ts,
+        "X-Lobn-Nonce": nonce,
+        "X-Lobn-Signature": sig,
+    }
+
+
+async def _staff(client):
+    r = await client.post("/api/admin/login", json={"username": "admin", "password": "admin123"})
+    return r.json()["access_token"]
+
+
+async def _student(client, code: str):
+    r = await client.post("/api/auth/wechat", json={"code": code})
+    return r.json()["access_token"]
+
+
+@pytest.mark.asyncio
+async def test_button_open_queues_request(client):
+    from app.config import settings
+
+    stu_h = {"Authorization": f"Bearer {await _student(client, 'door_q')}"}
+    staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
+
+    await client.post(
+        "/api/timecard/purchase",
+        headers=stu_h,
+        json={"minutes": 120, "idempotency_key": "door-q-purchase"},
+    )
+    now = time.time()
+    book = await client.post(
+        "/api/bookings",
+        headers=stu_h,
+        json={"room_id": 1, "start_ts": now - 60, "end_ts": now + 3600},
+    )
+    assert book.status_code == 200, book.text
+
+    req = await client.post("/api/door/request", headers=stu_h)
+    assert req.status_code == 200
+    body = req.json()
+    assert body["accepted"] is True
+    assert body["grant_id"]
+    assert body.get("request_id")
+
+    path = "/internal/door/requests/pending"
+    pending = await client.get(path, headers=_hmac_headers(settings.hmac_cloud_secret, "GET", path))
+    assert pending.status_code == 200
+    items = pending.json()["items"]
+    assert any(i["grant_id"] == body["grant_id"] for i in items)
+
+    rid = body["request_id"]
+    cpath = f"/internal/door/requests/{rid}/consume"
+    cbody = b'{"result":"opened"}'
+    consumed = await client.post(
+        cpath,
+        headers=_hmac_headers(settings.hmac_cloud_secret, "POST", cpath, cbody),
+        content=cbody,
+    )
+    assert consumed.status_code == 200
+    assert consumed.json()["status"] == "consumed"
+
+
+@pytest.mark.asyncio
+async def test_require_face_blocks_button(client):
+    stu_h = {"Authorization": f"Bearer {await _student(client, 'face_req')}"}
+    staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
+
+    await client.patch(
+        "/api/admin/settings",
+        headers=staff_h,
+        json={"require_face_to_open": True},
+    )
+    await client.post(
+        "/api/timecard/purchase",
+        headers=stu_h,
+        json={"minutes": 60, "idempotency_key": "face-req-purchase"},
+    )
+    now = time.time()
+    book = await client.post(
+        "/api/bookings",
+        headers=stu_h,
+        json={"room_id": 1, "start_ts": now - 30, "end_ts": now + 1800},
+    )
+    assert book.status_code == 200, book.text
+
+    req = await client.post("/api/door/request", headers=stu_h)
+    assert req.status_code == 200
+    assert req.json()["accepted"] is False
+    assert "人脸" in req.json()["reason"]
+
+    await client.patch(
+        "/api/admin/settings",
+        headers=staff_h,
+        json={"require_face_to_open": False},
+    )
+
+
+@pytest.mark.asyncio
+async def test_settings_and_ops(client):
+    from app.config import settings
+
+    staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
+    g = await client.get("/api/admin/settings", headers=staff_h)
+    assert g.status_code == 200
+    assert g.json()["button_open_enabled"] is True
+
+    p = await client.patch(
+        "/api/admin/settings",
+        headers=staff_h,
+        json={"face_auto_open": False, "grant_window_lead_sec": 300},
+    )
+    assert p.status_code == 200
+    assert p.json()["face_auto_open"] is False
+
+    path = "/internal/settings"
+    internal = await client.get(path, headers=_hmac_headers(settings.hmac_cloud_secret, "GET", path))
+    assert internal.status_code == 200
+    assert internal.json()["face_auto_open"] is False
+
+    health = await client.get("/api/admin/ops/health", headers=staff_h)
+    assert health.status_code == 200
+    assert health.json()["ok"] is True
+
+    backup = await client.post("/api/admin/ops/backup", headers=staff_h)
+    assert backup.status_code == 200
+    assert backup.json()["ok"] is True
+
+    await client.patch(
+        "/api/admin/settings",
+        headers=staff_h,
+        json={"face_auto_open": True, "grant_window_lead_sec": 600},
+    )
