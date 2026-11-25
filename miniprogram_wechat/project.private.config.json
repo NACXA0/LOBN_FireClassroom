@@ -19,6 +19,6 @@
     "bigPackageSizeSupport": false,
     "useIsolateContext": true
   },
-  "libVersion": "2.26.2",
+  "libVersion": "3.18.1",
   "condition": {}
 }

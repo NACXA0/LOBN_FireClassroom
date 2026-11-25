@@ -201,7 +201,7 @@ Page({
     )
   },
   goStores() {
-    wx.navigateTo({ url: '/packageExtra/stores/stores' })
+    wx.navigateTo({ url: '/packageBooking/stores/stores' })
   },
   loadDoors() {
     bridge.doorStatus(
@@ -332,8 +332,8 @@ Page({
   onHero(e) {
     const start = Number(e.currentTarget.dataset.start || 0)
     const url = start
-      ? '/packageExtra/teachers/teachers?startTs=' + start
-      : '/packageExtra/teachers/teachers'
+      ? '/packageBooking/teachers/teachers?startTs=' + start
+      : '/packageBooking/teachers/teachers'
     wx.navigateTo({ url })
   },
   _tickFromCache() {
@@ -448,13 +448,13 @@ Page({
     )
   },
   onBook() {
-    this._needLogin(() => wx.navigateTo({ url: '/packageExtra/booking/booking' }))
+    this._needLogin(() => wx.navigateTo({ url: '/packageBooking/booking/booking' }))
   },
   onWeek() {
-    wx.navigateTo({ url: '/packageExtra/teachers/teachers' })
+    wx.navigateTo({ url: '/packageBooking/teachers/teachers' })
   },
   onFace() {
-    this._needLogin(() => wx.navigateTo({ url: '/packageExtra/faceEnroll/faceEnroll' }))
+    this._needLogin(() => wx.navigateTo({ url: '/packageUser/faceEnroll/faceEnroll' }))
   },
   onCall() {
     const phone = this.data.emergencyPhone

@@ -1,6 +1,0 @@
-{
-  "navigationStyle": "custom",
-  "usingComponents": {
-    "glass-back": "/components/glass-back/index"
-  }
-}

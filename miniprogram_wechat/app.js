@@ -104,7 +104,7 @@ App({
         done && done(true)
         return
       }
-      wx.navigateTo({ url: '/packageExtra/login/login' })
+      wx.navigateTo({ url: '/packageUser/login/login' })
       done && done(false)
     })
   },
@@ -117,13 +117,14 @@ App({
     wx.removeStorageSync('refreshToken')
     cache.clearUserCaches()
   },
-  /** 大门状态回来后再预载分包，不挡首屏 */
+  /** 大门状态回来后再预载常用分包，不挡首屏 */
   preloadExtra() {
     if (this.globalData.subpackagePreloaded) return
     this.globalData.subpackagePreloaded = true
-    if (typeof wx.preloadSubpackage === 'function') {
-      wx.preloadSubpackage({ name: 'extra', fail() {} })
-    }
+    if (typeof wx.preloadSubpackage !== 'function') return
+    ;['booking', 'userExtra', 'shop', 'learnExtra'].forEach((name) => {
+      wx.preloadSubpackage({ name, fail() {} })
+    })
   },
   checkIsIPhoneX() {
     try {

@@ -22,7 +22,6 @@
     "useMultiFrameRuntime": true,
     "showShadowRootInWxmlPanel": true,
     "packNpmManually": true,
-    "enableEngineNative": false,
     "packNpmRelationList": [
       {
         "packageJsonPath": "./package.json",
@@ -54,20 +53,36 @@
   "packOptions": {
     "ignore": [
       {
-        "value": ".eslintrc.js",
-        "type": "file"
+        "type": "folder",
+        "value": "node_modules"
       },
       {
-        "value": ".image",
-        "type": "folder"
+        "type": "folder",
+        "value": ".git"
       },
       {
-        "value": ".idea",
-        "type": "folder"
+        "type": "folder",
+        "value": ".image"
       },
       {
-        "value": ".vscode",
-        "type": "folder"
+        "type": "folder",
+        "value": ".idea"
+      },
+      {
+        "type": "folder",
+        "value": ".vscode"
+      },
+      {
+        "type": "file",
+        "value": ".eslintrc.js"
+      },
+      {
+        "type": "file",
+        "value": "package-lock.json"
+      },
+      {
+        "type": "file",
+        "value": "package.json"
       }
     ],
     "include": []

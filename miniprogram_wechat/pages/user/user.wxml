@@ -48,6 +48,7 @@
     </view>
 
     <view class="card menu" wx:if="{{isLogin}}">
+      <view class="cell" bindtap="goOrders"><text>我的预约</text><text class="arrow">›</text></view>
       <view class="cell" bindtap="goShop"><text>订阅与次卡</text><text class="arrow">›</text></view>
       <view class="cell" bindtap="goLearn"><text>学习</text><text class="arrow">›</text></view>
       <view class="cell" bindtap="goRedeem"><text>验券</text><text class="arrow">›</text></view>

@@ -1,34 +1,66 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/orderList/orderList",
+    "pages/learn/learn",
     "pages/user/user"
   ],
-  "subPackages": [
+  "subpackages": [
     {
-      "root": "packageExtra",
-      "name": "extra",
+      "root": "packageBooking",
+      "name": "booking",
       "pages": [
         "booking/booking",
         "teachers/teachers",
+        "stores/stores"
+      ]
+    },
+    {
+      "root": "packageUser",
+      "name": "userExtra",
+      "pages": [
         "login/login",
         "faceEnroll/faceEnroll",
-        "shop/shop",
-        "tuangou/tuangou",
         "wifi/wifi",
         "service/service",
         "guide/guide",
         "rank/rank",
         "points/points",
-        "stores/stores",
-        "learn/learn",
+        "staffLogin/staffLogin",
+        "orders/orders"
+      ]
+    },
+    {
+      "root": "packageShop",
+      "name": "shop",
+      "pages": [
+        "shop/shop",
+        "tuangou/tuangou",
+        "productStores/productStores"
+      ]
+    },
+    {
+      "root": "packageLearn",
+      "name": "learnExtra",
+      "pages": [
         "learnCourse/learnCourse",
-        "learnQuiz/learnQuiz",
-        "productStores/productStores",
-        "staffLogin/staffLogin"
+        "learnQuiz/learnQuiz"
       ]
     }
   ],
+  "preloadRule": {
+    "pages/index/index": {
+      "network": "all",
+      "packages": ["booking"]
+    },
+    "pages/learn/learn": {
+      "network": "all",
+      "packages": ["learnExtra", "booking"]
+    },
+    "pages/user/user": {
+      "network": "wifi",
+      "packages": ["userExtra", "shop"]
+    }
+  },
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#c9daf0",
@@ -46,15 +78,15 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页",
+        "text": "教室",
         "iconPath": "pages/static/icon/home.png",
         "selectedIconPath": "pages/static/icon/home-in.png"
       },
       {
-        "pagePath": "pages/orderList/orderList",
-        "text": "订单",
-        "iconPath": "pages/static/icon/order.png",
-        "selectedIconPath": "pages/static/icon/order-in.png"
+        "pagePath": "pages/learn/learn",
+        "text": "学习",
+        "iconPath": "pages/static/icon/learn.png",
+        "selectedIconPath": "pages/static/icon/learn-in.png"
       },
       {
         "pagePath": "pages/user/user",

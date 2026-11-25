@@ -126,34 +126,37 @@ Page({
     }
   },
   goLogin() {
-    wx.navigateTo({ url: '/packageExtra/login/login' })
+    wx.navigateTo({ url: '/packageUser/login/login' })
   },
   goFace() {
-    wx.navigateTo({ url: '/packageExtra/faceEnroll/faceEnroll' })
+    wx.navigateTo({ url: '/packageUser/faceEnroll/faceEnroll' })
   },
   goShop() {
-    wx.navigateTo({ url: '/packageExtra/shop/shop' })
+    wx.navigateTo({ url: '/packageShop/shop/shop' })
   },
   goLearn() {
-    wx.navigateTo({ url: '/packageExtra/learn/learn' })
+    wx.switchTab({ url: '/pages/learn/learn' })
+  },
+  goOrders() {
+    wx.navigateTo({ url: '/packageUser/orders/orders' })
   },
   goRedeem() {
-    wx.navigateTo({ url: '/packageExtra/tuangou/tuangou' })
+    wx.navigateTo({ url: '/packageShop/tuangou/tuangou' })
   },
   goWifi() {
-    wx.navigateTo({ url: '/packageExtra/wifi/wifi' })
+    wx.navigateTo({ url: '/packageUser/wifi/wifi' })
   },
   goService() {
-    wx.navigateTo({ url: '/packageExtra/service/service' })
+    wx.navigateTo({ url: '/packageUser/service/service' })
   },
   goGuide() {
-    wx.navigateTo({ url: '/packageExtra/guide/guide' })
+    wx.navigateTo({ url: '/packageUser/guide/guide' })
   },
   goRank() {
-    wx.navigateTo({ url: '/packageExtra/rank/rank' })
+    wx.navigateTo({ url: '/packageUser/rank/rank' })
   },
   goPoints() {
-    wx.navigateTo({ url: '/packageExtra/points/points' })
+    wx.navigateTo({ url: '/packageUser/points/points' })
   },
   onChooseAvatar(e) {
     const url = e.detail && e.detail.avatarUrl

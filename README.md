@@ -7,7 +7,7 @@
 | 路径 | 说明 |
 |------|------|
 | [START.sh](START.sh) | 唯一入口（开发 / 生产同构） |
-| [miniprogram_wechat/](miniprogram_wechat/) | 微信小程序；开发者工具打开此目录 |
+| [miniprogram_wechat/](miniprogram_wechat/) | 微信小程序（Tab：教室 / 学习 / 我的；业务页分包）；开发者工具打开此目录 |
 | [backend/](backend/) | FastAPI：预约 / 次卡订阅 / 验券 / 门禁 / 排行积分 / 店员 API |
 | [frontend_admin/](frontend_admin/) | 管理后台（React · Vite）；生产构建到 `dist/` |
 | [deploy/](deploy/) | 公网 / 内网 Caddyfile |

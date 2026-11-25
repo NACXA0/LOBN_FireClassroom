@@ -1,0 +1,54 @@
+<view class="page tab-safe">
+  <shell-nav title="学习" />
+  <view class="body">
+    <view class="card teachers" bindtap="goTeachers">
+      <view class="row">
+        <text class="sec-title">教师在场</text>
+        <text class="link">本周排班 ›</text>
+      </view>
+      <scroll-view class="heroes" scroll-x enable-flex wx:if="{{onSite.length}}">
+        <view class="hero" wx:for="{{onSite}}" wx:key="id">
+          <image class="av" src="{{item.avatar_url || '/logo.png'}}" mode="aspectFill" />
+          <view class="hn">{{item.name}}</view>
+          <view class="hs">在场</view>
+        </view>
+      </scroll-view>
+      <view class="empty-inline" wx:elif="{{next}}">下一位：{{next.teacher_name}}</view>
+      <view class="empty-inline" wx:else>暂无在场老师，点此查看排班</view>
+    </view>
+
+    <view class="tabs">
+      <view class="tab {{tab==='course'?'on':''}}" data-t="course" bindtap="onTab">教案</view>
+      <view class="tab {{tab==='quiz'?'on':''}}" data-t="quiz" bindtap="onTab">测试</view>
+    </view>
+
+    <block wx:if="{{tab==='course'}}">
+      <view class="card cell" wx:for="{{courses}}" wx:key="id" data-id="{{item.id}}" bindtap="goCourse">
+        <view class="title">{{item.title}}</view>
+        <text class="arrow">›</text>
+      </view>
+      <view class="empty" wx:if="{{!courses.length}}">暂无教案</view>
+    </block>
+
+    <block wx:else>
+      <view
+        class="card cell"
+        wx:for="{{quizzes}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        data-locked="{{item.locked}}"
+        bindtap="goQuiz"
+      >
+        <view>
+          <view class="title">{{item.title}}</view>
+          <view class="meta">
+            {{item.question_count}} 题
+            <text wx:if="{{item.require_pack}}"> · {{item.locked?'需套餐':'已解锁'}}</text>
+          </view>
+        </view>
+        <text class="arrow">›</text>
+      </view>
+      <view class="empty" wx:if="{{!quizzes.length}}">暂无测试</view>
+    </block>
+  </view>
+</view>

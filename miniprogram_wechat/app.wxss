@@ -1,5 +1,4 @@
 /**app.wxss**/
-@import './style/iconfont/iconfont.wxss';
 @import './style/common.wxss';
 
 page {

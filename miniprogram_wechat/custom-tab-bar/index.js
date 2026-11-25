@@ -7,15 +7,15 @@ Component({
     list: [
       {
         pagePath: '/pages/index/index',
-        text: '首页',
+        text: '教室',
         iconPath: '/pages/static/icon/home.png',
         selectedIconPath: '/pages/static/icon/home-in.png'
       },
       {
-        pagePath: '/pages/orderList/orderList',
-        text: '订单',
-        iconPath: '/pages/static/icon/order.png',
-        selectedIconPath: '/pages/static/icon/order-in.png'
+        pagePath: '/pages/learn/learn',
+        text: '学习',
+        iconPath: '/pages/static/icon/learn.png',
+        selectedIconPath: '/pages/static/icon/learn-in.png'
       },
       {
         pagePath: '/pages/user/user',
@@ -34,9 +34,8 @@ Component({
   methods: {
     switchTab(e) {
       const path = e.currentTarget.dataset.path
-      const index = Number(e.currentTarget.dataset.index)
       wx.switchTab({ url: path })
-      this.setData({ selected: index })
+      this.setData({ selected: Number(e.currentTarget.dataset.index) })
     }
   }
 })

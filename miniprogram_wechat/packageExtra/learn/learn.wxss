@@ -1,9 +1,0 @@
-.page { padding: 0 var(--sp-4) var(--sp-4); min-height: 100vh; background: var(--c-bg); }
-.tabs { display: flex; gap: var(--sp-4); margin: var(--sp-2) 0 var(--sp-3); }
-.tab { font-size: var(--fs-body); color: var(--c-muted); padding-bottom: 8rpx; }
-.tab.on { color: var(--c-ink); font-weight: 700; border-bottom: 4rpx solid var(--c-blue); }
-.cell { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
-.title { font-size: var(--fs-body); font-weight: 600; }
-.meta { font-size: 24rpx; color: var(--c-muted); margin-top: 4rpx; }
-.arrow { color: var(--c-hint); font-size: 40rpx; }
-.empty { text-align: center; color: var(--c-muted); padding: var(--sp-6); }

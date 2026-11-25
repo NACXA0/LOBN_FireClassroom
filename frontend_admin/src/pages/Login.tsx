@@ -96,7 +96,7 @@ export function LoginPage() {
               <div className="rounded-xl bg-black/5 px-3 py-3 font-mono text-lg tracking-widest">{ticketId}</div>
             ) : null}
             <p className="text-xs text-[var(--muted)]">
-              小程序路径：额外功能 → 店员登录。已绑定微信直接进；首次需授权手机号。
+              小程序路径：packageUser/staffLogin/staffLogin。已绑定微信直接进；首次需授权手机号。
             </p>
           </div>
         ) : null}
