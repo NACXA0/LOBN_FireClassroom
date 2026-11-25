@@ -1,15 +1,16 @@
-# 内网：办公室三台服务起名（明文即可）
+# 内网：办公室服务起名（明文即可）
 # 用法：caddy run --config Caddyfile.lan
+# 店内终态：HAOS 四 App（见主仓 docs/架构-HAOS四App.md）；勿再依赖 SmartCCTV
 # 总控拉授权仍走公网 https://fireclassroom.aleedu.com（云端零入站）
 
 http://smartcenter.lobn {
 	reverse_proxy 127.0.0.1:8123
 }
 
-http://cctv.lobn {
-	# SmartCCTV 默认端口按本机配置修改
-	reverse_proxy 127.0.0.1:8080
-}
+# 已归档：自研 SmartCCTV（原 cctv.lobn）。Frigate / analytics-sidecar 走 HAOS Supervisor 端口与 iframe。
+# http://cctv.lobn {
+# 	reverse_proxy 127.0.0.1:8300
+# }
 
 http://fireclassroom.lobn {
 	# 内网浏览器排障：反代到公网云端

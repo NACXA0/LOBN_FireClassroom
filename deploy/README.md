@@ -28,13 +28,15 @@ caddy run --config Caddyfile.public
 
 ## 内网（办公室）
 
+终态店内为 **HAOS 四 App**（见主仓 `docs/架构-HAOS四App.md`），不经自研 SmartCCTV。
+
 | 域名 | 上游 |
 |------|------|
-| `smartcenter.lobn` | Home Assistant `:8123` |
-| `cctv.lobn` | SmartCCTV |
+| `smartcenter.lobn`（或 HAOS 主机名） | Home Assistant `:8123` |
+| Frigate / sidecar | Supervisor 内网端口（iframe；勿再配 `cctv.lobn`） |
 | `fireclassroom.lobn` | 反代公网（排障用） |
 
-监控事件 URL 示例：`http://smartcenter.lobn:8123/api/lobn_office/events`。
+感知与开门走 **MQTT**（`frigate/#`、`business/#`、`home/#`），不是旧 `POST …/lobn_office/events` CCTV HMAC。
 
 ## 生产包
 
