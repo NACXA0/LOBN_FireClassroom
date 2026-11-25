@@ -41,4 +41,4 @@ LOBN_FireClassroom/frontend_admin/dist/
 教室功能：Wi‑Fi、客服多号、指引、打印、学习排行、积分（均可在设置里关闭）。  
 店员默认：`admin` / `admin123`（改 `backend/config.yaml` 中 hash）。
 
-更多：[docs/目录与启动.md](docs/目录与启动.md) · [deploy/](deploy/)
+更多：[docs/目录与启动.md](docs/目录与启动.md) · [docs/小程序页面结构.md](docs/小程序页面结构.md) · [deploy/](deploy/)
