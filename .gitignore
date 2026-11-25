@@ -3,3 +3,6 @@ app.js
 app.json
 /pages/static/img/logo.png
 /node_modules/**
+/export/
+/admin/dist/
+/admin/node_modules/

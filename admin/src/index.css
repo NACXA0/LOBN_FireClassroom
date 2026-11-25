@@ -1,17 +1,25 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap");
 @import "tailwindcss";
 
 :root {
   color-scheme: light;
-  --bg: #f4f6f8;
+  --bg: #eef2f0;
+  --bg-accent: #dfe8e3;
   --card: #ffffff;
-  --border: #e5e7eb;
-  --text: #0f172a;
-  --muted: #64748b;
-  --primary: #0f766e;
-  --primary-fg: #ffffff;
-  --danger: #b91c1c;
-  --sidebar: #0f172a;
-  --sidebar-fg: #e2e8f0;
+  --border: #d5ded8;
+  --text: #14201b;
+  --muted: #5c6f66;
+  --primary: #1a6b5c;
+  --primary-fg: #f4faf7;
+  --primary-soft: #d8efe8;
+  --accent: #c45c26;
+  --danger: #b42318;
+  --sidebar: #10231c;
+  --sidebar-fg: #d7e4de;
+  --sidebar-muted: #8aa398;
+  --ring: color-mix(in srgb, var(--primary) 35%, transparent);
+  --shadow: 0 1px 2px rgb(20 32 27 / 4%), 0 8px 24px rgb(20 32 27 / 6%);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -21,11 +29,108 @@
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: var(--bg);
+  font-family: "DM Sans", "PingFang SC", "Noto Sans SC", sans-serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #cfe4db 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #f0e2d4 0%, transparent 45%),
+    var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 #root {
   min-height: 100vh;
+}
+
+h1,
+.h-display {
+  font-family: "Instrument Serif", "Songti SC", Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.55;
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.45s var(--ease-out) both;
+}
+
+.animate-fade {
+  animation: fade-in 0.35s var(--ease-out) both;
+}
+
+.stagger > * {
+  animation: rise-in 0.5s var(--ease-out) both;
+}
+.stagger > *:nth-child(1) {
+  animation-delay: 0.02s;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 0.1s;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 0.14s;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 0.18s;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 0.22s;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #16a34a;
+  animation: pulse-dot 1.8s var(--ease-out) infinite;
+}
+
+.panel {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 92%, white);
+  box-shadow: var(--shadow);
+  border-radius: 1rem;
+}
+
+.nav-link {
+  transition:
+    background 0.2s var(--ease-out),
+    color 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+}
+.nav-link:hover {
+  transform: translateX(2px);
 }

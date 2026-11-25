@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
-import { Button, Card } from '@/components/ui'
+import { Button, Card, PageHeader, Stat } from '@/components/ui'
 
 type Health = {
   ok: boolean
@@ -45,31 +45,22 @@ export function OpsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">运维</h1>
-        <p className="text-sm text-slate-500">云端健康与维护。人脸索引重建在内网监控机执行，不经本后台。</p>
+    <div className="space-y-5">
+      <PageHeader
+        title="运维"
+        description="云端健康、清理与备份。人脸索引重建请在内网监控 POST /faces/reload。"
+      />
+
+      <div className="grid gap-4 stagger sm:grid-cols-2 lg:grid-cols-3">
+        <Stat label="环境" value={health?.app_env ?? '—'} hint={health?.timezone} />
+        <Stat
+          label="数据库"
+          value={health?.db_exists ? `${Math.round((health.db_bytes || 0) / 1024)} KB` : '缺失'}
+        />
+        <Stat label="人脸暂存文件" value={health?.face_staging_files ?? '—'} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <div className="text-sm text-slate-500">环境</div>
-          <div className="text-xl font-semibold">{health?.app_env ?? '—'}</div>
-          <div className="text-xs text-slate-400">{health?.timezone}</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-slate-500">数据库</div>
-          <div className="text-xl font-semibold">
-            {health?.db_exists ? `${Math.round((health.db_bytes || 0) / 1024)} KB` : '缺失'}
-          </div>
-        </Card>
-        <Card>
-          <div className="text-sm text-slate-500">人脸暂存文件</div>
-          <div className="text-xl font-semibold">{health?.face_staging_files ?? '—'}</div>
-        </Card>
-      </div>
-
-      <Card className="flex flex-wrap gap-3">
+      <Card className="flex flex-wrap gap-3 animate-rise">
         <Button variant="outline" disabled={!!busy} onClick={() => void load()}>
           刷新状态
         </Button>
@@ -80,7 +71,7 @@ export function OpsPage() {
           {busy === 'backup' ? '备份中…' : '手动备份数据库'}
         </Button>
       </Card>
-      {msg ? <p className="text-sm text-slate-600">{msg}</p> : null}
+      {msg ? <p className="text-sm text-[var(--muted)] animate-fade">{msg}</p> : null}
     </div>
   )
 }

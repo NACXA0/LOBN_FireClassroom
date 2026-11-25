@@ -1,5 +1,5 @@
 import { Pager, SortTh, TableCard, Toolbar } from '@/components/DataTable'
-import { Button } from '@/components/ui'
+import { Button, PageHeader } from '@/components/ui'
 import { usePagedList } from '@/hooks/usePagedList'
 import { api } from '@/lib/api'
 import { fmtTime } from '@/lib/utils'
@@ -24,23 +24,29 @@ export function BookingsPage() {
     await list.reload()
   }
 
+  async function confirmBooking(id: number) {
+    await api(`/api/admin/bookings/${id}/confirm`, { method: 'POST' })
+    await list.reload()
+  }
+
   if (list.error) return <p className="text-red-600">{list.error}</p>
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">预约</h1>
+      <PageHeader title="预约" description="管理场次、确认待审预约、取消并解冻时长。" />
       <Toolbar q={list.q} onQ={(v) => { list.setQ(v); list.setPage(1) }} placeholder="订单号 / 学员 ID">
         <select
-          className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm"
+          className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm"
           value={list.filters.status || ''}
           onChange={(e) => list.setFilter('status', e.target.value)}
         >
           <option value="">全部状态</option>
-          <option value="booked">booked</option>
-          <option value="pending_pay">pending_pay</option>
-          <option value="active">active</option>
-          <option value="done">done</option>
-          <option value="cancelled">cancelled</option>
+          <option value="pending_confirm">待确认</option>
+          <option value="booked">已预约</option>
+          <option value="pending_pay">待支付</option>
+          <option value="active">进行中</option>
+          <option value="done">完成</option>
+          <option value="cancelled">已取消</option>
         </select>
         <Button variant="outline" onClick={() => void list.reload()}>
           刷新
@@ -85,13 +91,18 @@ export function BookingsPage() {
             <td className="px-2 py-2">{b.status}</td>
             <td className="px-2 py-2 font-mono text-xs">{b.order_id}</td>
             <td className="px-2 py-2">
-              {b.status === 'booked' || b.status === 'pending_pay' ? (
-                <Button variant="danger" onClick={() => void cancel(b.id)}>
-                  取消
-                </Button>
-              ) : (
-                '—'
-              )}
+              <div className="flex flex-wrap gap-1">
+                {b.status === 'pending_confirm' ? (
+                  <Button onClick={() => void confirmBooking(b.id)}>确认</Button>
+                ) : null}
+                {b.status === 'booked' || b.status === 'pending_pay' || b.status === 'pending_confirm' ? (
+                  <Button variant="danger" onClick={() => void cancel(b.id)}>
+                    取消
+                  </Button>
+                ) : (
+                  !['pending_confirm'].includes(b.status) ? '—' : null
+                )}
+              </div>
             </td>
           </tr>
         ))}

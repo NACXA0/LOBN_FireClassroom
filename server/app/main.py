@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 
 from app.config import settings
@@ -14,6 +16,9 @@ from app.logging_setup import setup_logging
 from app.routers import admin, auth, booking, door_request, face, grants, marketing, rooms, timecard
 from app.services.maintenance import maintenance_loop, run_maintenance_once
 from app.services.marketing import ensure_demo_vouchers
+
+# server/app/main.py → 仓库根 LOBN_FireClassroom/admin/dist（与开发目录一致）
+_ADMIN_DIST = Path(__file__).resolve().parents[2] / "admin" / "dist"
 
 
 @asynccontextmanager
@@ -65,4 +70,38 @@ async def http_exc(_: Request, exc: HTTPException):
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "service": "lobn-fireclassroom"}
+    return {
+        "ok": True,
+        "service": "lobn-fireclassroom",
+        "admin_dist": _ADMIN_DIST.exists(),
+    }
+
+
+# 生产 / 解压部署：与开发同结构 admin/dist，由 API 同进程托管 /admin/
+if _ADMIN_DIST.is_dir() and (_ADMIN_DIST / "index.html").exists():
+    assets = _ADMIN_DIST / "assets"
+    if assets.is_dir():
+        app.mount("/admin/assets", StaticFiles(directory=assets), name="admin-assets")
+
+    @app.get("/admin")
+    @app.get("/admin/")
+    async def admin_index():
+        return FileResponse(_ADMIN_DIST / "index.html")
+
+    @app.get("/admin/{full_path:path}")
+    async def admin_spa(full_path: str):
+        candidate = _ADMIN_DIST / full_path
+        if candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(_ADMIN_DIST / "index.html")
+else:
+    @app.get("/admin")
+    @app.get("/admin/")
+    async def admin_missing():
+        return JSONResponse(
+            {
+                "detail": "管理前端未构建",
+                "hint": "开发: START.sh → 启动 → 开发；生产: 先编译前端或解压 frontend.zip 到 admin/dist",
+            },
+            status_code=503,
+        )

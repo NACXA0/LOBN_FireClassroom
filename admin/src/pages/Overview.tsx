@@ -11,9 +11,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { Link } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { fmtDay, fmtTime } from '@/lib/utils'
-import { Button, Card, Toggle } from '@/components/ui'
+import { Button, Card, PageHeader, Stat, Toggle } from '@/components/ui'
 
 type Stats = {
   users: number
@@ -40,6 +41,12 @@ type Room = {
   inner: Door
 }
 
+type Business = {
+  today_bookings: number
+  pending_confirm: number
+  week_deduct_minutes: number
+}
+
 const INNER_OPTS = ['unknown', 'open', 'closed', 'fault'] as const
 
 const doorLabel: Record<string, string> = {
@@ -50,9 +57,17 @@ const doorLabel: Record<string, string> = {
   fault: '故障',
 }
 
+function occupancyTone(status: string) {
+  if (status === 'open') return 'text-emerald-700 bg-emerald-50'
+  if (status === 'fault') return 'text-red-700 bg-red-50'
+  if (status === 'closed') return 'text-slate-700 bg-slate-100'
+  return 'text-amber-800 bg-amber-50'
+}
+
 export function OverviewPage() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [room, setRoom] = useState<Room | null>(null)
+  const [biz, setBiz] = useState<Business | null>(null)
   const [error, setError] = useState('')
 
   const loadRoom = useCallback(async () => {
@@ -64,6 +79,7 @@ export function OverviewPage() {
     api<Stats>('/api/admin/stats')
       .then(setStats)
       .catch((e) => setError(e.message))
+    api<Business>('/api/admin/business').then(setBiz).catch(() => {})
     loadRoom().catch(() => {})
   }, [loadRoom])
 
@@ -77,7 +93,7 @@ export function OverviewPage() {
   }
 
   if (error) return <p className="text-red-600">{error}</p>
-  if (!stats) return <p className="text-slate-500">加载中…</p>
+  if (!stats) return <p className="text-[var(--muted)] animate-fade">加载中…</p>
 
   const bookingData = stats.bookings_7d.map((d) => ({ day: fmtDay(d.ts), count: d.count }))
   const minutesData = stats.staff_grant_minutes_7d.map((d, i) => ({
@@ -88,40 +104,48 @@ export function OverviewPage() {
   const redeemData = stats.redeems_7d.map((d) => ({ day: fmtDay(d.ts), count: d.count }))
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">概览</h1>
-        <p className="text-sm text-slate-500">
-          {room?.name || '消防教室'} · 大门仅展示；里门由总控放行
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={room?.name || '消防教室'}
+        description="实时门态类似车位看板：大门仅展示，里门由总控放行。预约与开门策略见系统设置。"
+        actions={
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link to="/orders">营业</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/settings">设置</Link>
+            </Button>
+          </div>
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <div className="text-sm text-slate-500">学员数</div>
-          <div className="text-3xl font-semibold">{stats.users}</div>
-        </Card>
-        <Card>
-          <div className="text-sm text-slate-500">进行中预约</div>
-          <div className="text-3xl font-semibold">{stats.active_bookings}</div>
-        </Card>
+      <div className="grid gap-4 stagger sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="学员" value={stats.users} />
+        <Stat label="进行中预约" value={stats.active_bookings} />
+        <Stat label="今日预约" value={biz?.today_bookings ?? '—'} />
+        <Stat label="待确认" value={biz?.pending_confirm ?? '—'} hint={`近7日消耗 ${biz?.week_deduct_minutes ?? 0} 分钟`} />
       </div>
 
       {room ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-medium">大门</h2>
-              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs">
+          <Card className="animate-rise">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-wider text-[var(--muted)]">大门</div>
+                <h2 className="text-lg font-semibold">{room.gate.label || '大门'}</h2>
+              </div>
+              <span className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs ${occupancyTone(room.gate.status)}`}>
+                {room.gate.connected ? <span className="live-dot" /> : null}
                 {doorLabel[room.gate.status] || room.gate.status}
               </span>
             </div>
-            <p className="mb-2 text-sm text-slate-500">{room.gate.note}</p>
-            <div className="mb-3 text-xs text-slate-400">
+            <p className="mb-3 text-sm text-[var(--muted)]">{room.gate.note}</p>
+            <div className="mb-3 text-xs text-[var(--muted)]">
               {room.gate.connected ? '已接线' : '未接线（前期）'}
               {room.gate.updated_at ? ` · ${fmtTime(room.gate.updated_at)}` : ''}
             </div>
-            <label className="mb-2 flex items-center gap-2 text-sm">
+            <label className="mb-3 flex items-center gap-2 text-sm">
               <Toggle
                 checked={room.gate.connected}
                 onCheckedChange={(v) =>
@@ -141,15 +165,18 @@ export function OverviewPage() {
             ) : null}
           </Card>
 
-          <Card>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-medium">里门</h2>
-              <span className="rounded bg-teal-50 px-2 py-0.5 text-xs text-teal-800">
+          <Card className="animate-rise" style={{ animationDelay: '0.06s' }}>
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-wider text-[var(--muted)]">里门 · 教室</div>
+                <h2 className="text-lg font-semibold">{room.inner.label || '里门'}</h2>
+              </div>
+              <span className={`rounded-full px-2.5 py-1 text-xs ${occupancyTone(room.inner.status)}`}>
                 {doorLabel[room.inner.status] || room.inner.status}
               </span>
             </div>
-            <p className="mb-2 text-sm text-slate-500">{room.inner.note}</p>
-            <div className="mb-3 text-xs text-slate-400">
+            <p className="mb-3 text-sm text-[var(--muted)]">{room.inner.note}</p>
+            <div className="mb-3 text-xs text-[var(--muted)]">
               {room.inner.updated_at ? fmtTime(room.inner.updated_at) : '尚无上报'}
             </div>
             <div className="mb-3 flex flex-wrap gap-2">
@@ -161,7 +188,7 @@ export function OverviewPage() {
             </div>
             <label className="flex items-center gap-2 text-sm">
               <Toggle checked={room.enabled} onCheckedChange={(v) => void patch({ enabled: v })} />
-              教室启用
+              教室启用预约
             </label>
           </Card>
         </div>
@@ -169,15 +196,15 @@ export function OverviewPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-3 font-medium">近 7 日预约次数</h2>
+          <h2 className="mb-3 font-medium">近 7 日预约</h2>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bookingData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
-                <YAxis allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#d5ded8" />
+                <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Bar dataKey="count" name="预约" fill="#0f766e" radius={4} />
+                <Bar dataKey="count" name="预约" fill="#1a6b5c" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -187,27 +214,27 @@ export function OverviewPage() {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={minutesData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
-                <YAxis allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#d5ded8" />
+                <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="grant" name="发放" stroke="#0f766e" strokeWidth={2} />
-                <Line type="monotone" dataKey="deduct" name="消耗" stroke="#b91c1c" strokeWidth={2} />
+                <Line type="monotone" dataKey="grant" name="发放" stroke="#1a6b5c" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="deduct" name="消耗" stroke="#c45c26" strokeWidth={2.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
         <Card className="lg:col-span-2">
-          <h2 className="mb-3 font-medium">近 7 日核销次数</h2>
-          <div className="h-56">
+          <h2 className="mb-3 font-medium">近 7 日核销</h2>
+          <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={redeemData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
-                <YAxis allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#d5ded8" />
+                <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Bar dataKey="count" name="核销" fill="#0369a1" radius={4} />
+                <Bar dataKey="count" name="核销" fill="#0f5f8a" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -15,10 +15,13 @@
 ## 快速启动
 
 ```bash
-./START.sh                          # 转调 server/
-cd server && ./START.sh repair --yes && cp -n config.example.yaml config.yaml && ./START.sh start
-cd admin && bun install && bun run dev   # http://127.0.0.1:5173/admin/
+./START.sh                          # 转调 server/START.sh
+# 菜单 → 启动 → 3) 开发：Vite :5173/admin + API :8900
+# 菜单 → 启动 → 4) 编译前端 / 5) 导出 backend.zip + frontend.zip（不编译）
+# 生产：有 admin/dist 时 ./START.sh start 同进程托管 /admin/
 ```
+
+目录约定（开发=生产）：`server/` + `admin/dist/`。导出包解压后保持该结构。
 
 本地调试小程序：`wx.setStorageSync('baseUrl', 'http://127.0.0.1:8900')`
 

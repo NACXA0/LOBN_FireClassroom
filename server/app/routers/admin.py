@@ -8,7 +8,18 @@ from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
-from app.models import Booking, Coupon, LedgerAccount, LedgerEntry, Room, User, UserCoupon, Voucher
+from app.models import (
+    AdminEvent,
+    Booking,
+    Coupon,
+    DoorOpenRequest,
+    LedgerAccount,
+    LedgerEntry,
+    Room,
+    User,
+    UserCoupon,
+    Voucher,
+)
 from app.schemas import (
     BookingOut,
     CouponCreateBody,
@@ -22,9 +33,14 @@ from app.schemas import (
 )
 from app.security.staff_auth import create_staff_token, current_staff, verify_staff_password
 from app.services import ledger, site_settings
-from app.services.booking import cancel_booking_staff
+from app.services.booking import cancel_booking_staff, confirm_booking_staff
 from app.services.classroom import apply_door_status, room_public_dict
 from app.services.maintenance import run_maintenance_once
+
+
+async def _log(session: AsyncSession, actor: str, action: str, detail: str = "", ref_type: str = "", ref_id: str = "") -> None:
+    session.add(AdminEvent(actor=actor, action=action, detail=detail, ref_type=ref_type, ref_id=ref_id))
+    await session.commit()
 
 router = APIRouter(prefix="/api/admin", tags=["管理-店员"])
 
@@ -177,9 +193,29 @@ async def list_bookings(
 async def cancel_booking(
     booking_id: int,
     session: AsyncSession = Depends(get_session),
-    _: str = Depends(current_staff),
+    username: str = Depends(current_staff),
 ):
     b = await cancel_booking_staff(session, booking_id)
+    await _log(session, username, "booking_cancel", ref_type="booking", ref_id=str(booking_id))
+    return BookingOut(
+        id=b.id or 0,
+        room_id=b.room_id,
+        start_ts=b.start_ts,
+        end_ts=b.end_ts,
+        status=b.status,
+        order_id=b.order_id,
+        minutes=b.minutes,
+    )
+
+
+@router.post("/bookings/{booking_id}/confirm", response_model=BookingOut)
+async def confirm_booking(
+    booking_id: int,
+    session: AsyncSession = Depends(get_session),
+    username: str = Depends(current_staff),
+):
+    b = await confirm_booking_staff(session, booking_id)
+    await _log(session, username, "booking_confirm", ref_type="booking", ref_id=str(booking_id))
     return BookingOut(
         id=b.id or 0,
         room_id=b.room_id,
@@ -509,22 +545,177 @@ async def get_settings(
 async def patch_settings(
     body: SiteSettingsUpdateBody,
     session: AsyncSession = Depends(get_session),
-    _: str = Depends(current_staff),
+    username: str = Depends(current_staff),
 ):
     row = await site_settings.get_or_create(session)
     data = body.model_dump(exclude_unset=True)
     for key, value in data.items():
         setattr(row, key, value)
-    if row.open_minute_start > row.open_minute_end and not (
-        row.open_minute_start > 0 and row.open_minute_end < 1440
-    ):
-        # 允许跨午夜；仅拦截明显非法
-        pass
     row.updated_at = time.time()
     session.add(row)
     await session.commit()
     await session.refresh(row)
+    await _log(session, username, "settings_update", detail=",".join(data.keys()))
     return SiteSettingsOut(**site_settings.public_dict(row))
+
+
+@router.get("/orders")
+async def list_orders(
+    session: AsyncSession = Depends(get_session),
+    _: str = Depends(current_staff),
+    q: str = "",
+    status: str | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+):
+    """订单=预约单（含分钟与状态），供营业核对。"""
+    page, page_size = _page_args(page, page_size)
+    filters = []
+    if status:
+        filters.append(Booking.status == status)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        from sqlalchemy import String, cast
+
+        filters.append(
+            or_(
+                Booking.order_id.like(like),  # type: ignore[attr-defined]
+                cast(Booking.user_id, String).like(like),
+            )
+        )
+    from sqlalchemy import and_ as _and
+
+    where_clause = _and(*filters) if filters else True
+    total = (await session.exec(select(func.count()).select_from(Booking).where(where_clause))).one()
+    result = await session.exec(
+        select(Booking)
+        .where(where_clause)
+        .order_by(Booking.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    items = [
+        {
+            "id": b.id,
+            "order_id": b.order_id,
+            "user_id": b.user_id,
+            "room_id": b.room_id,
+            "start_ts": b.start_ts,
+            "end_ts": b.end_ts,
+            "minutes": b.minutes,
+            "status": b.status,
+            "created_at": b.created_at,
+        }
+        for b in result.all()
+    ]
+    return {"items": items, "total": int(total or 0), "page": page, "page_size": page_size}
+
+
+@router.get("/business")
+async def business_summary(
+    session: AsyncSession = Depends(get_session),
+    _: str = Depends(current_staff),
+):
+    """营业摘要：今日/本周预约与消耗分钟；附发票抬头配置。"""
+    cfg = await site_settings.get_or_create(session)
+    now = time.time()
+    day0 = now - (now % 86400)  # 粗略 UTC 日界；展示用
+    week0 = now - 7 * 86400
+
+    async def _cnt(since: float, statuses: list[str]) -> int:
+        return int(
+            (
+                await session.exec(
+                    select(func.count())
+                    .select_from(Booking)
+                    .where(Booking.created_at >= since, col(Booking.status).in_(statuses))
+                )
+            ).one()
+            or 0
+        )
+
+    async def _mins(since: float, kind: str) -> int:
+        return abs(
+            int(
+                (
+                    await session.exec(
+                        select(func.coalesce(func.sum(LedgerEntry.delta), 0)).where(
+                            LedgerEntry.kind == kind,
+                            LedgerEntry.created_at >= since,
+                        )
+                    )
+                ).one()
+                or 0
+            )
+        )
+
+    return {
+        "today_bookings": await _cnt(day0, ["booked", "active", "done", "pending_confirm"]),
+        "week_bookings": await _cnt(week0, ["booked", "active", "done", "pending_confirm"]),
+        "week_deduct_minutes": await _mins(week0, "deduct"),
+        "week_grant_minutes": await _mins(week0, "staff_grant"),
+        "pending_confirm": await _cnt(0, ["pending_confirm"]),
+        "invoice_title": cfg.invoice_title,
+        "invoice_tax_no": cfg.invoice_tax_no,
+        "display_name": cfg.display_name,
+    }
+
+
+@router.get("/events")
+async def list_events(
+    session: AsyncSession = Depends(get_session),
+    _: str = Depends(current_staff),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(30, ge=1, le=100),
+):
+    page, page_size = _page_args(page, page_size)
+    total = (await session.exec(select(func.count()).select_from(AdminEvent))).one()
+    result = await session.exec(
+        select(AdminEvent).order_by(AdminEvent.ts.desc()).offset((page - 1) * page_size).limit(page_size)
+    )
+    items = [
+        {
+            "id": e.id,
+            "ts": e.ts,
+            "actor": e.actor,
+            "action": e.action,
+            "detail": e.detail,
+            "ref_type": e.ref_type,
+            "ref_id": e.ref_id,
+        }
+        for e in result.all()
+    ]
+    return {"items": items, "total": int(total or 0), "page": page, "page_size": page_size}
+
+
+@router.get("/door-requests")
+async def list_door_requests(
+    session: AsyncSession = Depends(get_session),
+    _: str = Depends(current_staff),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(30, ge=1, le=100),
+):
+    page, page_size = _page_args(page, page_size)
+    total = (await session.exec(select(func.count()).select_from(DoorOpenRequest))).one()
+    result = await session.exec(
+        select(DoorOpenRequest)
+        .order_by(DoorOpenRequest.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    items = [
+        {
+            "id": r.id,
+            "grant_id": r.grant_id,
+            "user_id": r.user_id,
+            "room_id": r.room_id,
+            "status": r.status,
+            "created_at": r.created_at,
+            "consumed_at": r.consumed_at,
+        }
+        for r in result.all()
+    ]
+    return {"items": items, "total": int(total or 0), "page": page, "page_size": page_size}
 
 
 @router.get("/ops/health")

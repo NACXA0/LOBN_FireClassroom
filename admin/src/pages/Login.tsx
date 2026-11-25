@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, setToken } from '@/lib/api'
-import { Button, Card, FieldLabel, Input } from '@/components/ui'
+import { Button, FieldLabel, Input } from '@/components/ui'
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -29,11 +29,18 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-1 text-xl font-semibold">消防教室管理</h1>
-        <p className="mb-4 text-sm text-slate-500">店员登录 · 不管开门</p>
-        <form className="space-y-3" onSubmit={onSubmit}>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_20%_20%,#b9d5ca_0%,transparent_50%),radial-gradient(ellipse_at_80%_0%,#efd5c0_0%,transparent_40%),linear-gradient(160deg,#10231c_0%,#1a3d32_45%,#243f36_100%)]" />
+      <div className="pointer-events-none absolute -left-20 top-24 h-64 w-64 rounded-full bg-[#c45c26]/20 blur-3xl animate-fade" />
+      <div className="pointer-events-none absolute bottom-10 right-10 h-72 w-72 rounded-full bg-teal-300/10 blur-3xl" />
+
+      <div className="relative w-full max-w-md animate-rise overflow-hidden rounded-3xl border border-white/15 bg-white/95 p-8 shadow-2xl backdrop-blur">
+        <div className="mb-6">
+          <div className="text-xs uppercase tracking-[0.25em] text-[var(--muted)]">LOBN Smart Office</div>
+          <h1 className="mt-2 text-4xl text-[var(--text)]">消防教室</h1>
+          <p className="mt-2 text-sm text-[var(--muted)]">店员管理入口 · 开门由内网总控执行</p>
+        </div>
+        <form className="space-y-4" onSubmit={onSubmit}>
           <div>
             <FieldLabel htmlFor="u">用户名</FieldLabel>
             <Input id="u" value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -48,12 +55,12 @@ export function LoginPage() {
               autoFocus
             />
           </div>
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
-          <Button className="w-full" disabled={busy} type="submit">
-            {busy ? '登录中…' : '登录'}
+          {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
+          <Button className="w-full py-2.5" disabled={busy} type="submit">
+            {busy ? '登录中…' : '进入后台'}
           </Button>
         </form>
-      </Card>
+      </div>
     </div>
   )
 }

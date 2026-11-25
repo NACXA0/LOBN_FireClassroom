@@ -19,15 +19,24 @@ def sign(secret, method, path, body: bytes):
 
 
 async def _prep(client):
+    staff = (
+        await client.post("/api/admin/login", json={"username": "admin", "password": "admin123"})
+    ).json()["access_token"]
+    await client.patch(
+        "/api/admin/settings",
+        headers={"Authorization": f"Bearer {staff}"},
+        json={"min_notice_minutes": 0, "grant_window_lead_sec": 600},
+    )
     token = (await client.post("/api/auth/wechat", json={"code": "g1"})).json()["access_token"]
     h = {"Authorization": f"Bearer {token}"}
     await client.post("/api/timecard/purchase", headers=h, json={"minutes": 120, "idempotency_key": "pg"})
-    now = time.time() + 60
+    now = time.time() + 120
     b = await client.post(
         "/api/bookings",
         headers=h,
         json={"room_id": 1, "start_ts": now, "end_ts": now + 3600},
     )
+    assert b.status_code == 200, b.text
     return b.json()
 
 

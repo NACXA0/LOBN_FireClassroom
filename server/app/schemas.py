@@ -109,6 +109,21 @@ class SiteSettingsOut(BaseModel):
     grant_window_lead_sec: int
     open_minute_start: int
     open_minute_end: int
+    weekday_mask: int = 127
+    slot_minutes: int = 30
+    min_notice_minutes: int = 30
+    max_advance_days: int = 14
+    buffer_minutes: int = 0
+    max_bookings_per_day: int = 0
+    cancel_min_notice_minutes: int = 60
+    booking_requires_confirm: bool = False
+    allowed_durations: str = "30,60,90,120"
+    notify_before_minutes: int = 30
+    wecom_notify_bookings: bool = False
+    display_name: str = "消防教室"
+    welcome_message: str = ""
+    invoice_title: str = ""
+    invoice_tax_no: str = ""
     updated_at: float = 0
 
 
@@ -119,6 +134,21 @@ class SiteSettingsUpdateBody(BaseModel):
     grant_window_lead_sec: int | None = Field(default=None, ge=0, le=7200)
     open_minute_start: int | None = Field(default=None, ge=0, le=1440)
     open_minute_end: int | None = Field(default=None, ge=0, le=1440)
+    weekday_mask: int | None = Field(default=None, ge=0, le=127)
+    slot_minutes: int | None = Field(default=None, ge=5, le=240)
+    min_notice_minutes: int | None = Field(default=None, ge=0, le=10080)
+    max_advance_days: int | None = Field(default=None, ge=1, le=365)
+    buffer_minutes: int | None = Field(default=None, ge=0, le=240)
+    max_bookings_per_day: int | None = Field(default=None, ge=0, le=500)
+    cancel_min_notice_minutes: int | None = Field(default=None, ge=0, le=10080)
+    booking_requires_confirm: bool | None = None
+    allowed_durations: str | None = None
+    notify_before_minutes: int | None = Field(default=None, ge=0, le=1440)
+    wecom_notify_bookings: bool | None = None
+    display_name: str | None = Field(default=None, max_length=64)
+    welcome_message: str | None = Field(default=None, max_length=500)
+    invoice_title: str | None = Field(default=None, max_length=128)
+    invoice_tax_no: str | None = Field(default=None, max_length=64)
 
 
 class PageMeta(BaseModel):

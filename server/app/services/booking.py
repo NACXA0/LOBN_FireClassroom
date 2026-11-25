@@ -115,12 +115,6 @@ async def _validate_booking_rules(
     if minutes not in allowed:
         raise HTTPException(400, f"可选时长：{', '.join(str(x) for x in allowed)} 分钟")
 
-    # 对齐到 slot：开始时间按本地对齐
-    if (start_local.minute % slot) != 0 or start_local.second != 0:
-        # 允许整秒偏差 <1s
-        if start_local.second > 1 or (start_local.minute % slot) != 0:
-            raise HTTPException(400, f"开始时间须按 {slot} 分钟对齐")
-
     day_cap = int(cfg.max_bookings_per_day or 0)
     if day_cap > 0:
         day0 = datetime(start_local.year, start_local.month, start_local.day, tzinfo=TZ)

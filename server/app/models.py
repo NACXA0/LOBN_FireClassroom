@@ -37,7 +37,7 @@ class Booking(SQLModel, table=True):
     room_id: int = Field(index=True)
     start_ts: float
     end_ts: float
-    status: str = Field(default="pending_pay", index=True)  # pending_pay|booked|active|done|cancelled
+    status: str = Field(default="pending_pay", index=True)  # pending_pay|pending_confirm|booked|active|done|cancelled
     order_id: str = Field(default="", index=True)
     minutes: int = 0
     created_at: float = Field(default_factory=time.time, index=True)

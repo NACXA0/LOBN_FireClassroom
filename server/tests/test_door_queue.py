@@ -29,12 +29,27 @@ async def _student(client, code: str):
     return r.json()["access_token"]
 
 
+async def _relax_booking_rules(client, staff_h):
+    await client.patch(
+        "/api/admin/settings",
+        headers=staff_h,
+        json={
+            "min_notice_minutes": 0,
+            "cancel_min_notice_minutes": 0,
+            "grant_window_lead_sec": 600,
+            "require_face_to_open": False,
+            "button_open_enabled": True,
+        },
+    )
+
+
 @pytest.mark.asyncio
 async def test_button_open_queues_request(client):
     from app.config import settings
 
     stu_h = {"Authorization": f"Bearer {await _student(client, 'door_q')}"}
     staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
+    await _relax_booking_rules(client, staff_h)
 
     await client.post(
         "/api/timecard/purchase",
@@ -45,7 +60,7 @@ async def test_button_open_queues_request(client):
     book = await client.post(
         "/api/bookings",
         headers=stu_h,
-        json={"room_id": 1, "start_ts": now - 60, "end_ts": now + 3600},
+        json={"room_id": 1, "start_ts": now + 120, "end_ts": now + 120 + 1800},
     )
     assert book.status_code == 200, book.text
 
@@ -78,7 +93,7 @@ async def test_button_open_queues_request(client):
 async def test_require_face_blocks_button(client):
     stu_h = {"Authorization": f"Bearer {await _student(client, 'face_req')}"}
     staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
-
+    await _relax_booking_rules(client, staff_h)
     await client.patch(
         "/api/admin/settings",
         headers=staff_h,
@@ -93,7 +108,7 @@ async def test_require_face_blocks_button(client):
     book = await client.post(
         "/api/bookings",
         headers=stu_h,
-        json={"room_id": 1, "start_ts": now - 30, "end_ts": now + 1800},
+        json={"room_id": 1, "start_ts": now + 120, "end_ts": now + 120 + 1800},
     )
     assert book.status_code == 200, book.text
 
@@ -117,14 +132,16 @@ async def test_settings_and_ops(client):
     g = await client.get("/api/admin/settings", headers=staff_h)
     assert g.status_code == 200
     assert g.json()["button_open_enabled"] is True
+    assert "slot_minutes" in g.json()
 
     p = await client.patch(
         "/api/admin/settings",
         headers=staff_h,
-        json={"face_auto_open": False, "grant_window_lead_sec": 300},
+        json={"face_auto_open": False, "grant_window_lead_sec": 300, "min_notice_minutes": 15},
     )
     assert p.status_code == 200
     assert p.json()["face_auto_open"] is False
+    assert p.json()["min_notice_minutes"] == 15
 
     path = "/internal/settings"
     internal = await client.get(path, headers=_hmac_headers(settings.hmac_cloud_secret, "GET", path))
@@ -139,8 +156,12 @@ async def test_settings_and_ops(client):
     assert backup.status_code == 200
     assert backup.json()["ok"] is True
 
+    biz = await client.get("/api/admin/business", headers=staff_h)
+    assert biz.status_code == 200
+    assert "week_bookings" in biz.json()
+
     await client.patch(
         "/api/admin/settings",
         headers=staff_h,
-        json={"face_auto_open": True, "grant_window_lead_sec": 600},
+        json={"face_auto_open": True, "grant_window_lead_sec": 600, "min_notice_minutes": 0},
     )
