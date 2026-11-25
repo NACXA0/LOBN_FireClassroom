@@ -1,6 +1,6 @@
 # 公网：云服务器上的消防教室
 # 用法（在 deploy/ 目录）：caddy run --config Caddyfile.public
-# 先构建：cd ../admin && bun run build
+# 先构建：cd ../frontend_admin && npm run build
 # 可选：OFFICE_EGRESS_IP=x.x.x.x/32 限制 /internal/*
 
 {
@@ -12,7 +12,7 @@ fireclassroom.aleedu.com {
 
 	# 管理后台静态（Vite base=/admin/）
 	handle /admin* {
-		root * ../admin/dist
+		root * ../frontend_admin/dist
 		uri strip_prefix /admin
 		try_files {path} /index.html
 		file_server

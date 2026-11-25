@@ -1,0 +1,25 @@
+<view class="page">
+  <view class="card">
+    <view class="title">店员登录</view>
+    <view class="desc">{{message}}</view>
+    <view wx:if="{{actor}}" class="actor">{{actor}}</view>
+    <view wx:if="{{ticketId}}" class="ticket">登录码 {{ticketId}}</view>
+    <view wx:if="{{error}}" class="error">{{error}}</view>
+
+    <button wx:if="{{!done && !needPhone}}" class="btn" loading="{{busy}}" bindtap="tryLogin">
+      微信登录
+    </button>
+
+    <button
+      wx:if="{{needPhone && !done}}"
+      class="btn"
+      open-type="getPhoneNumber"
+      bindgetphonenumber="onGetPhone"
+      loading="{{busy}}"
+    >
+      授权手机号并绑定
+    </button>
+
+    <view wx:if="{{done}}" class="ok">完成。后台若在轮询登录码，将自动进入。</view>
+  </view>
+</view>

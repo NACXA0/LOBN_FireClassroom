@@ -1,0 +1,24 @@
+<view class="page">
+  <glass-back title="指引" />
+  <view class="card section" wx:for="{{sections}}" wx:key="title">
+    <view class="title">{{item.title}}</view>
+    <view class="body" wx:if="{{item.body}}">{{item.body}}</view>
+    <image
+      wx:if="{{item.image}}"
+      class="img"
+      src="{{item.image}}"
+      mode="widthFix"
+      data-src="{{item.image}}"
+      bindtap="onPreview"
+    />
+    <view
+      class="text-link loc"
+      wx:if="{{item.hasLocation}}"
+      data-lat="{{item.latitude}}"
+      data-lng="{{item.longitude}}"
+      data-name="{{item.locationName}}"
+      data-addr="{{item.body}}"
+      bindtap="onOpenLoc"
+    >用地图查看</view>
+  </view>
+</view>

@@ -1,0 +1,280 @@
+/**
+ * 云端 API 薄封装（主包；分包页面也可 require）。
+ */
+const http = require('./http')
+const storeCtx = require('./store_ctx')
+
+function app() {
+  return getApp()
+}
+
+function authHeader() {
+  return (app().globalData && app().globalData.accessToken) || ''
+}
+
+function storeQs(extra) {
+  const id = storeCtx.getSelectedId()
+  const parts = []
+  if (id) parts.push('store_id=' + id)
+  if (extra) parts.push(extra.replace(/^\?/, ''))
+  return parts.length ? '?' + parts.join('&') : ''
+}
+
+function loginWithWxCode(success, fail) {
+  wx.login({
+    success(res) {
+      if (!res.code) {
+        fail && fail({ detail: 'wx.login 无 code' })
+        return
+      }
+      http.wechatLogin(res.code, success, fail)
+    },
+    fail
+  })
+}
+
+function getClassroom(success, fail) {
+  http.request('/api/classroom' + storeQs(), '', 'GET', {}, '', '', success, fail)
+}
+
+function listRooms(success, fail) {
+  http.request('/api/rooms', '', 'GET', {}, '', '', success, fail)
+}
+
+function doorStatus(success, fail) {
+  http.request('/api/door/status' + storeQs(), '', 'GET', {}, '', '', success, fail)
+}
+
+/** 当前开门许可（可缓存至 window_end） */
+function doorPermit(success, fail) {
+  http.request('/api/door/permit' + storeQs(), '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function getBookingPolicy(success, fail) {
+  http.request('/api/booking-policy', '', 'GET', {}, '', '', success, fail)
+}
+
+function getDoorRequest(requestId, success, fail) {
+  http.request('/api/door/requests/' + requestId, '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function listBookings(success, fail) {
+  http.request('/api/bookings', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function requestInvoice(orderId, title, taxNo, email, success, fail) {
+  http.request(
+    '/api/bookings/invoice',
+    '',
+    'POST',
+    {
+      order_id: orderId,
+      title: title || '',
+      tax_no: taxNo || '',
+      email: email || ''
+    },
+    authHeader(),
+    '提交开票',
+    success,
+    fail
+  )
+}
+
+function createBooking(startTs, endTs, roomId, success, fail, acceptedSubscribeKeys) {
+  const sid = storeCtx.getSelectedId()
+  http.request(
+    '/api/bookings',
+    '',
+    'POST',
+    {
+      room_id: roomId || 1,
+      store_id: sid || null,
+      start_ts: startTs,
+      end_ts: endTs,
+      accepted_subscribe_keys: acceptedSubscribeKeys || []
+    },
+    authHeader(),
+    '提交预约',
+    success,
+    fail
+  )
+}
+
+function teacherBoard(success, fail) {
+  http.request('/api/teachers/board' + storeQs(), '', 'GET', {}, '', '', success, fail)
+}
+
+function teacherWeek(fromTs, success, fail) {
+  const extra = fromTs ? 'from_ts=' + encodeURIComponent(fromTs) : ''
+  http.request('/api/teachers/week' + storeQs(extra), '', 'GET', {}, '', '', success, fail)
+}
+
+function cancelBooking(bookingId, success, fail) {
+  http.request('/api/bookings/' + bookingId, '', 'DELETE', {}, authHeader(), '取消中', success, fail)
+}
+
+/** target: gate|inner，缺省大门。不缓存放行结果；不弹全局 Loading（由页面控制）。 */
+function requestDoorOpen(target, success, fail) {
+  const tgt = target === 'inner' ? 'inner' : 'gate'
+  const sid = storeCtx.getSelectedId()
+  http.request(
+    '/api/door/request',
+    '',
+    'POST',
+    { target: tgt, store_id: sid || null },
+    authHeader(),
+    '',
+    success,
+    fail
+  )
+}
+
+function siteFeatures(success, fail) {
+  http.request('/api/site/features' + storeQs(), '', 'GET', {}, '', '', success, fail)
+}
+
+function listProducts(success, fail) {
+  http.request('/api/shop/products', '', 'GET', {}, '', '', success, fail)
+}
+
+function shopOrder(productId, key, success, fail) {
+  http.request(
+    '/api/shop/orders',
+    '',
+    'POST',
+    { product_id: productId, idempotency_key: key },
+    authHeader(),
+    '',
+    success,
+    fail
+  )
+}
+
+function shopMe(success, fail) {
+  http.request('/api/shop/me', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function rankList(success, fail) {
+  http.request('/api/rank', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function pointsMe(success, fail) {
+  http.request('/api/points/me', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function printJob(bookingId, success, fail) {
+  http.request('/api/print/jobs', '', 'POST', { booking_id: bookingId }, authHeader(), '', success, fail)
+}
+
+function redeemVoucher(code, success, fail) {
+  http.request('/api/marketing/vouchers/redeem', '', 'POST', { code: code }, authHeader(), '核销中', success, fail)
+}
+
+function enrollFace(filePath, success, fail) {
+  wx.uploadFile({
+    url: app().globalData.baseUrl + '/api/face/enroll',
+    filePath: filePath,
+    name: 'file',
+    header: { Authorization: 'Bearer ' + authHeader() },
+    success(res) {
+      try {
+        const data = JSON.parse(res.data)
+        if (res.statusCode === 200) success(data)
+        else fail(data)
+      } catch (e) {
+        fail({ detail: '响应解析失败' })
+      }
+    },
+    fail
+  })
+}
+
+function me(success, fail) {
+  http.request('/api/auth/me', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function updateProfile(payload, success, fail) {
+  http.request('/api/auth/profile', '', 'PATCH', payload || {}, authHeader(), '保存中', success, fail)
+}
+
+function mediaUrl(path) {
+  if (!path) return ''
+  if (/^https?:\/\//i.test(path)) return path
+  const base = (app().globalData.baseUrl || '').replace(/\/$/, '')
+  return path.charAt(0) === '/' ? base + path : base + '/' + path
+}
+
+function listStores(success, fail) {
+  const cur = storeCtx.getSelectedId()
+  const q = cur ? '?current=' + cur : ''
+  http.request('/api/site/stores' + q, '', 'GET', {}, '', '', success, fail)
+}
+
+function learnCourses(success, fail) {
+  http.request('/api/learn/courses', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function learnCourse(id, success, fail) {
+  http.request('/api/learn/courses/' + id, '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function learnOpenMaterial(id, success, fail) {
+  http.request('/api/learn/materials/' + id + '/open', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function learnQuizzes(success, fail) {
+  http.request('/api/learn/quizzes', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function learnQuiz(id, success, fail) {
+  http.request('/api/learn/quizzes/' + id, '', 'GET', {}, authHeader(), '加载中', success, fail)
+}
+
+function learnSubmit(id, answers, success, fail) {
+  http.request(
+    '/api/learn/quizzes/' + id + '/submit',
+    '',
+    'POST',
+    { answers: answers },
+    authHeader(),
+    '交卷中',
+    success,
+    fail
+  )
+}
+
+module.exports = {
+  loginWithWxCode,
+  getClassroom,
+  listRooms,
+  doorStatus,
+  doorPermit,
+  getBookingPolicy,
+  getDoorRequest,
+  listBookings,
+  createBooking,
+  cancelBooking,
+  requestDoorOpen,
+  requestInvoice,
+  siteFeatures,
+  listProducts,
+  shopOrder,
+  shopMe,
+  rankList,
+  pointsMe,
+  printJob,
+  redeemVoucher,
+  enrollFace,
+  me,
+  updateProfile,
+  teacherBoard,
+  teacherWeek,
+  mediaUrl,
+  listStores,
+  learnCourses,
+  learnCourse,
+  learnOpenMaterial,
+  learnQuizzes,
+  learnQuiz,
+  learnSubmit
+}

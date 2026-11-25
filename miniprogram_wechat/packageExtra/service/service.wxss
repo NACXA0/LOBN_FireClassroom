@@ -1,0 +1,11 @@
+.page { padding: var(--sp-4); min-height: 100vh; background: var(--c-bg); }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+}
+.lab { font-size: var(--fs-sub); color: var(--c-muted); }
+.rec { color: var(--c-blue); }
+.phone { font-size: var(--fs-body); font-weight: 600; margin-top: 4rpx; }
+.action { color: var(--c-blue); font-size: var(--fs-body); }

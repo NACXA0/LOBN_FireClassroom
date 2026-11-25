@@ -1,0 +1,129 @@
+const bridge = require('../../utils/api')
+const app = getApp()
+
+Page({
+  data: {
+    tip: '一次购买成单。用一次后当天内有效（或按店内小时设置）。',
+    sessionTip: '用一次后当天有效',
+    subs: [],
+    packsCourse: [],
+    packsPrimary: [],
+    packsMore: [],
+    showMore: false,
+    selectedKey: '',
+    byKey: {},
+    busy: false,
+    loadingLate: false,
+    formError: ''
+  },
+  _timer: null,
+  onShow() {
+    if (!app.globalData.isLogin) {
+      wx.navigateTo({ url: '/packageExtra/login/login' })
+      return
+    }
+    bridge.siteFeatures(
+      (f) => {
+        const h = Number(f.session_valid_hours || 0)
+        this.setData({
+          sessionTip: h > 0 ? '用一次后 ' + h + ' 小时内有效' : '用一次后当天有效',
+          tip:
+            h > 0
+              ? '一次购买成单。次卡用一次后 ' + h + ' 小时内有效（当天截断）。'
+              : '一次购买成单。次卡用一次后当天内有效。'
+        })
+      },
+      () => {}
+    )
+    bridge.listProducts(
+      (data) => {
+        const items = (data && data.items) || []
+        const byKey = {}
+        const mapItem = (p) => {
+          const key = String(p.id)
+          const unavailable = Number(p.stores_unavailable || 0)
+          const row = {
+            ...p,
+            key,
+            priceYuan: (Number(p.price_fen || 0) / 100).toFixed(2),
+            dailyLabel: p.daily_visits > 0 ? p.daily_visits + ' 次' : '不限次',
+            storesUnavailable: unavailable > 0 ? unavailable : 0
+          }
+          byKey[key] = row
+          return row
+        }
+        const subs = items.filter((p) => p.kind === 'subscription').map(mapItem)
+        const packsCourse = items
+          .filter((p) => p.kind === 'course_pack')
+          .map((p) => {
+            const row = mapItem(p)
+            const titles = p.course_titles || []
+            row.courseLabel = titles.length ? titles.join('、') : '全部课程'
+            return row
+          })
+        const packs = items.filter((p) => p.kind === 'session_pack').map(mapItem)
+        const selectedKey =
+          (subs[0] && subs[0].key) ||
+          (packsCourse[0] && packsCourse[0].key) ||
+          (packs[0] && packs[0].key) ||
+          ''
+        this.setData({
+          subs,
+          packsCourse,
+          packsPrimary: packs.slice(0, 3),
+          packsMore: packs.slice(3),
+          byKey,
+          selectedKey
+        })
+      },
+      () => this.setData({ formError: '商品加载失败' })
+    )
+  },
+  onUnload() {
+    if (this._timer) clearTimeout(this._timer)
+  },
+  onSelect(e) {
+    this.setData({ selectedKey: e.currentTarget.dataset.key, formError: '' })
+  },
+  goStoresInfo(e) {
+    const id = e.currentTarget.dataset.id
+    wx.navigateTo({ url: '/packageExtra/productStores/productStores?id=' + id })
+  },
+  toggleMore() {
+    this.setData({ showMore: !this.data.showMore })
+  },
+  onBuy() {
+    const item = this.data.byKey[this.data.selectedKey]
+    if (!item || this.data.busy) return
+    this.setData({ busy: true, loadingLate: false, formError: '' })
+    if (this._timer) clearTimeout(this._timer)
+    this._timer = setTimeout(() => {
+      if (this.data.busy) this.setData({ loadingLate: true })
+    }, 400)
+    const key = 'shop-' + Date.now() + '-' + Math.random().toString(16).slice(2)
+    bridge.shopOrder(
+      item.id,
+      key,
+      (data) => {
+        if (this._timer) clearTimeout(this._timer)
+        this.setData({ busy: false, loadingLate: false })
+        if (data && data.status === 'paid') {
+          wx.showToast({
+            title: data.simulated ? '模拟成单' : data.message || '已购买',
+            icon: 'none'
+          })
+        } else {
+          this.setData({ formError: (data && data.message) || '待支付' })
+        }
+      },
+      (err) => {
+        if (this._timer) clearTimeout(this._timer)
+        this.setData({
+          busy: false,
+          loadingLate: false,
+          formError: (err && err.detail) || '购买失败'
+        })
+      }
+    )
+  }
+})

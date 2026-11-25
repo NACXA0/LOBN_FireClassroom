@@ -1,0 +1,6 @@
+{
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "shell-nav": "/components/shell-nav/index"
+  }
+}

@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="hero">
+    <image class="logo" src="/logo.png" mode="aspectFill" />
+    <view class="name">{{appName}}</view>
+    <view class="sub">微信授权登录，无需手机号</view>
+  </view>
+
+  <button
+    class="primary-btn"
+    hover-class="button-click"
+    loading="{{busy}}"
+    bindtap="onTapLogin"
+  >{{btnLabel}}</button>
+
+  <view class="form-error" wx:if="{{error}}">{{error}}</view>
+</view>

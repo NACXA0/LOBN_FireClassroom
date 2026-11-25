@@ -1,0 +1,3 @@
+<view class="shell-nav" style="padding-top: {{menuTop}}px; height: {{navTotal}}px;">
+  <view class="shell-title" style="height: {{backSize}}px; line-height: {{backSize}}px;">{{title}}</view>
+</view>

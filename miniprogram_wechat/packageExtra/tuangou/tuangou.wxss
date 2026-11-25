@@ -1,0 +1,24 @@
+.page {
+  padding: var(--sp-4);
+  min-height: 100vh;
+  background: var(--c-bg);
+}
+.tip {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin-bottom: var(--sp-4);
+}
+.label {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin-bottom: var(--sp-1);
+}
+.input {
+  min-height: var(--tap-min);
+  border: 1rpx solid #e9edf4;
+  border-radius: 16rpx;
+  padding: 0 var(--sp-4);
+  font-size: var(--fs-body);
+  margin-bottom: var(--sp-4);
+  background: #fff;
+}

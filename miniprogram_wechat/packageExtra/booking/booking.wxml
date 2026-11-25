@@ -1,0 +1,53 @@
+<view class="page">
+  <glass-back title="预约" />
+  <view class="card">
+
+    <view class="label">教室</view>
+    <view class="value">{{roomName}}</view>
+
+    <view class="label">时长（分钟）</view>
+    <view class="dur-row">
+      <view
+        wx:for="{{durationsPrimary}}"
+        wx:key="*this"
+        class="dur {{duration===item?'on':''}}"
+        data-m="{{item}}"
+        bindtap="onDuration"
+      >{{item}}</view>
+    </view>
+    <view class="more" wx:if="{{durationsMore.length}}" bindtap="toggleMoreDur">
+      {{showMoreDur ? '收起' : '更多时长'}}
+    </view>
+    <view class="dur-row" wx:if="{{showMoreDur}}">
+      <view
+        wx:for="{{durationsMore}}"
+        wx:key="*this"
+        class="dur {{duration===item?'on':''}}"
+        data-m="{{item}}"
+        bindtap="onDuration"
+      >{{item}}</view>
+    </view>
+
+    <view class="label">日期</view>
+    <picker mode="selector" range="{{dayOptions}}" range-key="label" value="{{dayIndex}}" bindchange="onDayChange">
+      <view class="input">{{dayOptions[dayIndex].label || '无可选日期'}}</view>
+    </picker>
+
+    <view class="label">时段</view>
+    <picker mode="selector" range="{{slotOptions}}" range-key="label" value="{{slotIndex}}" bindchange="onSlotChange">
+      <view class="input">{{slotOptions[slotIndex].label || '无可选时段'}}</view>
+    </picker>
+
+    <view class="tip">{{tip}}</view>
+    <button
+      class="primary-btn"
+      loading="{{loadingLate}}"
+      disabled="{{busy}}"
+      hover-class="button-click"
+      bindtap="onSubmit"
+    >提交预约</button>
+    <view class="form-error" wx:if="{{formError}}">
+      {{formError}}<text class="buy-link" wx:if="{{needBuy}}" bindtap="goShop"> 去购买</text>
+    </view>
+  </view>
+</view>

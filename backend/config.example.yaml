@@ -1,0 +1,32 @@
+app_env: development          # production 时 simulate_payment 必须为 false
+is_prod: false                # false：管理后台鉴权默认通过；true 时须关 simulate_payment
+simulate_payment: true
+host: 0.0.0.0
+port: 8900
+data_dir: data
+timezone: Asia/Shanghai
+jwt_secret: "change-me-jwt"
+jwt_refresh_secret: "change-me-refresh"
+hmac_cloud_secret: "replace-cloud-hmac-b"
+wechat_appid: ""
+wechat_secret: ""
+cors_origins:
+  - "*"
+  - "https://fireclassroom.aleedu.com"
+default_room_name: 消防教室A
+grant_window_lead_sec: 600
+face_staging_ttl_sec: 900
+staff_username: admin
+# 默认口令 admin123；仅非生产 / 应急；生产请配 admin_phones 并用微信扫码
+# python -c "from app.security.staff_auth import hash_staff_password; print(hash_staff_password('新口令'))"
+staff_password_hash: "c00835e11ab55236f06d21e69bab3470606181acb355373004b69c10ee306aaf"
+# 全站管理员手机号列表（生产微信登录）
+admin_phones: []
+maintenance_interval_sec: 60
+face_pending_batch: 5
+nonce_cache_max: 10000
+log_rotation: "10 MB"
+log_retention: "14 days"
+# 微信订阅消息模板 ID（空则跳过下发）
+subscribe_tmpl_booking_confirm: ""
+subscribe_tmpl_class_soon: ""

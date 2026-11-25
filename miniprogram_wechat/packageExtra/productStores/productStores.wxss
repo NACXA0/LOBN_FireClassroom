@@ -1,0 +1,5 @@
+.page { padding: 0 var(--sp-4) var(--sp-4); min-height: 100vh; background: var(--c-bg); }
+.title { font-size: var(--fs-body); font-weight: 700; }
+.tip { margin-top: 8rpx; color: var(--c-muted); font-size: var(--fs-sub); }
+.row { margin-top: var(--sp-2); font-size: var(--fs-body); }
+.empty { margin-top: var(--sp-4); color: var(--c-muted); }

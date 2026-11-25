@@ -1,0 +1,93 @@
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+}
+.body {
+  padding: var(--sp-4);
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.avatar-btn {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.avatar {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 50%;
+  background: #e8eef6;
+}
+.info {
+  flex: 1;
+}
+.nickname {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--c-ink);
+  height: 48rpx;
+}
+.meta {
+  margin-top: 8rpx;
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+}
+.balance {
+  display: flex;
+  align-items: center;
+}
+.bal-item {
+  flex: 1;
+  text-align: center;
+}
+.num {
+  font-size: 48rpx;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+.num.sub {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.points {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+.lab {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin-top: 4rpx;
+}
+.divider {
+  width: 1rpx;
+  height: 64rpx;
+  background: #e9edf4;
+}
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  font-size: var(--fs-body);
+  color: var(--c-ink);
+  border-top: 1rpx solid #e9edf4;
+}
+.cell:first-child {
+  border-top: none;
+}
+.cell.danger {
+  color: var(--c-danger);
+}
+.arrow {
+  color: var(--c-hint);
+  font-size: 40rpx;
+}

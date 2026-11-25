@@ -1,0 +1,39 @@
+<view class="page">
+  <glass-back title="门店" />
+  <view class="loc-hint" wx:if="{{locHint}}">{{locHint}}</view>
+  <view
+    class="card store {{item.current ? 'on' : ''}}"
+    wx:for="{{stores}}"
+    wx:key="id"
+    data-id="{{item.id}}"
+    bindtap="onSelect"
+  >
+    <view class="row">
+      <view class="name">
+        {{item.name}}
+        <text class="cur" wx:if="{{item.current}}">当前</text>
+      </view>
+      <view class="dist" wx:if="{{item.distanceLabel}}">{{item.distanceLabel}}</view>
+    </view>
+    <view class="addr">{{item.address || item.address_short}}</view>
+    <view
+      class="map-hint"
+      wx:if="{{item.has_location}}"
+      data-id="{{item.id}}"
+      catchtap="onOpenMap"
+    >地图</view>
+  </view>
+
+  <view class="card market" wx:if="{{qrUrl}}">
+    <view class="mtitle">添加客服</view>
+    <view class="mdesc">扫码或长按识别二维码</view>
+    <image
+      class="qr"
+      src="{{qrUrl}}"
+      mode="aspectFit"
+      show-menu-by-longpress
+      bindlongpress="onSaveQr"
+    />
+    <button class="primary-btn" hover-class="button-click" bindtap="onSaveQr">保存二维码</button>
+  </view>
+</view>

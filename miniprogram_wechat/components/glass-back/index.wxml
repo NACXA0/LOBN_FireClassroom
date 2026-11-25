@@ -1,0 +1,11 @@
+<view class="glass-nav" style="height: {{navTotal}}px;">
+  <view
+    class="glass-back"
+    style="top: {{menuTop}}px; left: {{sidePad}}px; width: {{backSize}}px; height: {{backSize}}px;"
+    hover-class="glass-back-press"
+    bindtap="onBack"
+  >
+    <text class="mark">{{backMark}}</text>
+  </view>
+  <view class="glass-title" style="top: {{menuTop}}px; height: {{backSize}}px; line-height: {{backSize}}px;">{{title}}</view>
+</view>

@@ -1,6 +1,0 @@
-<view class="wrap">
-  <view class="title">录入人脸</view>
-  <view class="tip">照片只用于办公室门禁，云端不长期保存，不存人脸特征。</view>
-  <button type="primary" bindtap="takePhoto">拍照/选图上传</button>
-  <view class="msg">{{message}}</view>
-</view>

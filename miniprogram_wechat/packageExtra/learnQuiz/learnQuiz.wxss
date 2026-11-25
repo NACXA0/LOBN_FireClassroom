@@ -1,0 +1,15 @@
+.page { padding: 0 var(--sp-4) var(--sp-4); min-height: 100vh; background: var(--c-bg); }
+.q { margin-top: var(--sp-2); }
+.stem { font-size: var(--fs-body); font-weight: 600; }
+.kind { font-size: 24rpx; color: var(--c-muted); margin: 8rpx 0 var(--sp-2); }
+.opt {
+  min-height: var(--tap-min);
+  padding: 16rpx 24rpx;
+  margin-bottom: 12rpx;
+  border-radius: 16rpx;
+  background: #eef3f9;
+  font-size: var(--fs-sub);
+}
+.opt.on { background: var(--c-blue); color: #fff; }
+.result { margin-top: var(--sp-4); text-align: center; }
+.score { font-size: 40rpx; font-weight: 700; margin-bottom: var(--sp-4); }

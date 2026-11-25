@@ -1,8 +1,0 @@
-<view class="page">
-  <view class="tip">{{tip}}</view>
-  <view class="card">
-    <input class="input" placeholder="券码 / 优惠券码" value="{{code}}" bindinput="onCode" />
-    <button class="btn" bindtap="onRedeem">核销团购/自建券</button>
-    <button class="btn outline" bindtap="onClaim">领取优惠券</button>
-  </view>
-</view>

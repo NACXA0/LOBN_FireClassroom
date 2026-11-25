@@ -1,8 +1,0 @@
-<view class="page">
-  <view class="tip">{{tip}}</view>
-  <view class="card" wx:for="{{packages}}" wx:key="id">
-    <view class="title">{{item.title}}</view>
-    <view class="meta">{{item.minutes}} 分钟 · ¥{{item.price_fen / 100}}</view>
-    <button class="btn" data-minutes="{{item.minutes}}" bindtap="onBuy">购买</button>
-  </view>
-</view>

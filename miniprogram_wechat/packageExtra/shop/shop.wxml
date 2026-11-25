@@ -1,0 +1,85 @@
+<view class="page">
+  <view class="tip">{{tip}}</view>
+
+  <view class="section" wx:if="{{subs.length}}">订阅</view>
+  <view
+    class="card pkg {{selectedKey === item.key ? 'on' : ''}}"
+    wx:for="{{subs}}"
+    wx:key="key"
+    data-key="{{item.key}}"
+    bindtap="onSelect"
+  >
+    <view class="title">{{item.title}}</view>
+    <view class="meta">{{item.valid_days}} 天 · 每日 {{item.dailyLabel}}</view>
+    <view
+      class="store-hint"
+      wx:if="{{item.storesUnavailable}}"
+      data-id="{{item.id}}"
+      catchtap="goStoresInfo"
+    >{{item.storesUnavailable}} 个门店不可用 ›</view>
+    <view class="price">¥{{item.priceYuan}}</view>
+  </view>
+
+  <view class="section" wx:if="{{packsCourse.length}}">课程套餐</view>
+  <view
+    class="card pkg {{selectedKey === item.key ? 'on' : ''}}"
+    wx:for="{{packsCourse}}"
+    wx:key="key"
+    data-key="{{item.key}}"
+    bindtap="onSelect"
+  >
+    <view class="title">{{item.title}}</view>
+    <view class="meta">{{item.valid_days}} 天 · {{item.courseLabel}}</view>
+    <view
+      class="store-hint"
+      wx:if="{{item.storesUnavailable}}"
+      data-id="{{item.id}}"
+      catchtap="goStoresInfo"
+    >{{item.storesUnavailable}} 个门店不可用 ›</view>
+    <view class="price">¥{{item.priceYuan}}</view>
+  </view>
+
+  <view class="section" wx:if="{{packsPrimary.length || packsMore.length}}">次卡</view>
+  <view
+    class="card pkg {{selectedKey === item.key ? 'on' : ''}}"
+    wx:for="{{packsPrimary}}"
+    wx:key="key"
+    data-key="{{item.key}}"
+    bindtap="onSelect"
+  >
+    <view class="title">{{item.title}}</view>
+    <view class="meta">{{item.visit_count}} 次 · {{sessionTip}}</view>
+    <view
+      class="store-hint"
+      wx:if="{{item.storesUnavailable}}"
+      data-id="{{item.id}}"
+      catchtap="goStoresInfo"
+    >{{item.storesUnavailable}} 个门店不可用 ›</view>
+    <view class="price">¥{{item.priceYuan}}</view>
+  </view>
+  <view class="text-link" wx:if="{{packsMore.length}}" bindtap="toggleMore">
+    {{showMore ? '收起' : '更多次卡'}}
+  </view>
+  <block wx:if="{{showMore}}">
+    <view
+      class="card pkg {{selectedKey === item.key ? 'on' : ''}}"
+      wx:for="{{packsMore}}"
+      wx:key="key"
+      data-key="{{item.key}}"
+      bindtap="onSelect"
+    >
+      <view class="title">{{item.title}}</view>
+      <view class="meta">{{item.visit_count}} 次</view>
+      <view
+        class="store-hint"
+        wx:if="{{item.storesUnavailable}}"
+        data-id="{{item.id}}"
+        catchtap="goStoresInfo"
+      >{{item.storesUnavailable}} 个门店不可用 ›</view>
+      <view class="price">¥{{item.priceYuan}}</view>
+    </view>
+  </block>
+
+  <button class="primary-btn" hover-class="button-click" loading="{{loadingLate}}" disabled="{{busy}}" bindtap="onBuy">购买</button>
+  <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
+</view>

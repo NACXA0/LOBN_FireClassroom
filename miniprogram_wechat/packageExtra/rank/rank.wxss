@@ -1,0 +1,8 @@
+.page { padding: 0 var(--sp-4) var(--sp-4); min-height: 100vh; background: var(--c-bg); }
+.me { font-weight: 600; }
+.empty { padding: var(--sp-5) 0; }
+.empty-title { color: var(--c-muted); margin-bottom: var(--sp-2); }
+.row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap-min); margin-bottom: var(--sp-2); }
+.r { width: 64rpx; font-weight: 700; color: var(--c-blue-deep); }
+.n { flex: 1; }
+.m { color: var(--c-muted); font-size: var(--fs-sub); }

@@ -1,0 +1,77 @@
+<view class="home tab-safe">
+  <view class="top-addr" style="padding-top: {{menuTop}}px; padding-left: {{sidePad}}px; height: {{navTotal}}px;" bindtap="goStores">
+    <view class="addr-inner" style="height: {{backSize}}px; line-height: {{backSize}}px;">
+      <text class="addr-text">{{addressShort || '门店'}}</text>
+      <text class="addr-arrow">▾</text>
+    </view>
+  </view>
+  <view class="banner">
+    <image src="../static/img/top-Background-image.png" mode="aspectFill" />
+  </view>
+
+  <view class="glass-bar">
+    <view class="glass-inner {{solidGlass ? 'solid' : ''}}">
+      <view class="st" wx:if="{{hasGate}}">
+        <text class="lab">大门</text>
+        <text class="val">{{gateText}}</text>
+      </view>
+      <view class="sep" wx:if="{{hasGate && hasInner}}"></view>
+      <view class="st" wx:if="{{hasInner}}">
+        <text class="lab">里门</text>
+        <text class="val">{{innerText}}</text>
+        <text class="hint" wx:if="{{hasGate}}">默认识别自动开</text>
+      </view>
+    </view>
+    <view class="stale" wx:if="{{doorStale}}">状态可能不是最新</view>
+  </view>
+
+  <view class="body">
+    <view class="skel" wx:if="{{showSkel}}"></view>
+
+    <button
+      wx:if="{{showGateBtn}}"
+      class="primary-btn gate-btn"
+      hover-class="button-click"
+      loading="{{gateLoadingLate}}"
+      disabled="{{gateDisabled || gateBusy}}"
+      bindtap="onOpenGate"
+    >{{gateBtnLabel}}</button>
+    <view class="form-error" wx:if="{{gateError}}">{{gateError}}</view>
+
+    <view class="text-link" wx:if="{{showInnerLink}}" bindtap="onOpenInner">开里门</view>
+
+    <scroll-view class="heroes" scroll-x wx:if="{{heroes.length}}" enable-flex>
+      <view
+        class="hero"
+        wx:for="{{heroes}}"
+        wx:key="id"
+        data-start="{{item.start_ts}}"
+        bindtap="onHero"
+      >
+        <image class="av" src="{{item.avatar_url || '/logo.png'}}" mode="aspectFill" />
+        <view class="hn">{{item.name}}</view>
+        <view class="hs">{{item.statusLabel}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="card next-card" wx:if="{{next}}">
+      <view class="row-top">
+        <text class="name">{{next.teacher_name}}</text>
+        <text class="chip">{{next.kind === 'guest' ? '空降' : '常驻'}}</text>
+      </view>
+      <view class="countdown" wx:if="{{countdownMode === 'tick'}}">还有 {{countdownText}} 将出现</view>
+      <view class="countdown date" wx:elif="{{countdownMode === 'date'}}">{{nextDateLabel}} 将出现</view>
+      <view class="seat" wx:if="{{next.remaining > 0}}">剩余 {{next.remaining}} 席</view>
+      <view class="seat full" wx:else>已满</view>
+    </view>
+
+    <view class="links">
+      <view class="text-link" bindtap="onBook">预约</view>
+      <view class="text-link" bindtap="onWeek">本周排班</view>
+      <view class="text-link" bindtap="onFace">人脸</view>
+      <view class="text-link" wx:if="{{emergencyPhone}}" bindtap="onCall">紧急电话</view>
+    </view>
+
+    <view class="open-msg" wx:if="{{openMsg}}">{{openMsg}}</view>
+  </view>
+</view>

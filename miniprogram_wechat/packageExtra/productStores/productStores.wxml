@@ -1,0 +1,10 @@
+<view class="page">
+  <glass-back title="适用门店" />
+  <view class="card">
+    <view class="title">{{title}}</view>
+    <view class="tip" wx:if="{{allStores}}">全部门店可用</view>
+    <view class="tip" wx:else>以下门店可用</view>
+    <view class="row" wx:for="{{names}}" wx:key="*this">{{item}}</view>
+    <view class="empty" wx:if="{{!allStores && !names.length}}">未配置适用门店</view>
+  </view>
+</view>

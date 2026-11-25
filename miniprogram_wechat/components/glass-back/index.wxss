@@ -1,0 +1,39 @@
+.glass-nav {
+  position: relative;
+  width: 100%;
+}
+.glass-back {
+  position: fixed;
+  z-index: 4;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1rpx solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 8rpx 24rpx rgba(36, 72, 130, 0.14);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.glass-back-press {
+  opacity: 0.68;
+  transform: scale(0.96);
+}
+.mark {
+  font-size: 40rpx;
+  color: #1c2434;
+  font-weight: 600;
+  line-height: 1;
+  margin-top: -4rpx;
+}
+.glass-title {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  text-align: center;
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1c2434;
+  pointer-events: none;
+}

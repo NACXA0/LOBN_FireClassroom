@@ -1,0 +1,27 @@
+<view class="page">
+  <glass-back title="本周排班" />
+  <view class="net-err" wx:if="{{error}}" bindtap="load">网络不太顺畅，点击刷新</view>
+
+  <block wx:for="{{days}}" wx:key="day">
+    <view class="day-title">{{item.dayLabel}}</view>
+    <view class="card">
+      <view
+        class="row"
+        wx:for="{{item.shifts}}"
+        wx:for-item="s"
+        wx:key="shift_id"
+        data-start="{{s.start_ts}}"
+        data-full="{{s.full}}"
+        bindtap="onShift"
+      >
+        <view class="main">
+          <text class="t">{{s.timeLabel}}</text>
+          <text class="n">{{s.teacher_name}}</text>
+          <text class="chip">{{s.kind === 'guest' ? '空降' : '常驻'}}</text>
+        </view>
+        <text class="rem" wx:if="{{s.remaining > 0}}">余 {{s.remaining}}</text>
+        <text class="rem full" wx:else>已满</text>
+      </view>
+    </view>
+  </block>
+</view>

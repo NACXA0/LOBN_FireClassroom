@@ -1,0 +1,538 @@
+from __future__ import annotations
+
+import time
+from typing import Optional
+
+from sqlalchemy import UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+class User(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    openid: str = Field(index=True, unique=True)
+    nickname: str = ""
+    avatar_url: str = ""
+    phone: str = ""  # 保留字段；登录不再采集手机号
+    face_status: str = "none"  # none|pending|accepted|rejected
+    is_staff_cloud: bool = False
+    created_at: float = Field(default_factory=time.time)
+
+
+class Room(SQLModel, table=True):
+    """教室硬件态。一门店绑定一间 Room。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    enabled: bool = True
+    # 大门：前期无硬件连接 → disconnected
+    gate_connected: bool = False
+    gate_status: str = "disconnected"  # disconnected|unknown|open|closed|fault
+    gate_updated_at: float = 0.0
+    # 里门：教室门，总控脉冲对象
+    inner_status: str = "unknown"  # unknown|open|closed|fault
+    inner_updated_at: float = 0.0
+
+
+class Store(SQLModel, table=True):
+    """一门店一教室。id 与老师侧 school_id 对齐。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str = "消防教室"
+    room_id: int = Field(default=1, index=True)
+    address: str = ""
+    address_short: str = ""
+    latitude: float = 0.0
+    longitude: float = 0.0
+    service_qr_url: str = ""
+    has_gate: bool = True
+    has_inner: bool = True
+    wifi_ssid: str = ""
+    wifi_password: str = ""
+    wifi_connect_enabled: bool = False
+    service_phones: str = "[]"
+    guide_body: str = "[]"
+    emergency_phone: str = ""
+    printer_enabled: bool = False
+    # 空则内部接口用全局 hmac_cloud_secret；非空则该店总控必须用本密钥
+    hmac_secret: str = ""
+    enabled: bool = True
+    sort_order: int = 0
+    created_at: float = Field(default_factory=time.time)
+
+
+class Booking(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    room_id: int = Field(index=True)
+    start_ts: float
+    end_ts: float
+    status: str = Field(default="pending_pay", index=True)  # pending_pay|pending_confirm|booked|active|done|cancelled
+    order_id: str = Field(default="", index=True)
+    minutes: int = 0
+    # entitlement|legacy_minutes；新单走权益，旧分钟单仍可取消释放
+    pay_kind: str = Field(default="legacy_minutes", index=True)
+    entitlement_id: Optional[int] = Field(default=None, index=True)
+    visit_window_id: Optional[int] = Field(default=None, index=True)
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class LedgerAccount(SQLModel, table=True):
+    user_id: int = Field(primary_key=True)
+    balance_minutes: int = 0
+    frozen_minutes: int = 0
+
+
+class LedgerEntry(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    delta: int
+    kind: str = Field(index=True)
+    ref_type: str = ""
+    ref_id: str = ""
+    idempotency_key: str = Field(index=True, unique=True)
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class Coupon(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(unique=True, index=True)
+    title: str
+    gift_minutes: int = 0
+    enabled: bool = True
+
+
+class UserCoupon(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    coupon_id: int
+    status: str = Field(default="claimed", index=True)  # claimed|used
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class Voucher(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(unique=True, index=True)
+    platform: str = "self"  # self|meituan|douyin
+    status: str = Field(default="unused", index=True)  # unused|used|voided
+    minutes: int = 0  # 遗留：旧券加分钟；新券用 product_id
+    session: bool = False
+    product_id: Optional[int] = Field(default=None, index=True)
+    grant_kind: str = Field(default="product")  # product|trial_once
+    bound_user_id: Optional[int] = None
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class Grant(SQLModel, table=True):
+    grant_id: str = Field(primary_key=True)
+    user_id: int = Field(index=True)
+    room_id: int
+    source: str = "booking"
+    order_id: str = Field(default="", index=True)
+    voucher_id: Optional[int] = None
+    window_start: float = Field(index=True)
+    window_end: float = Field(index=True)
+    status: str = Field(default="pending", index=True)  # pending|opened|denied|unknown
+    correlation_id: str = ""
+    opened_command_id: str = ""
+    created_at: float = Field(default_factory=time.time)
+
+
+class FaceStaging(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    store_id: int = Field(default=1, index=True)
+    path: str
+    expires_at: float = Field(index=True)
+    status: str = Field(default="pending", index=True)  # pending|accepted|rejected|expired
+    created_at: float = Field(default_factory=time.time)
+
+
+class DoorOpenRequest(SQLModel, table=True):
+    """小程序按钮开门：云端排队，总控拉取后执行脉冲。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    grant_id: str = Field(index=True)
+    user_id: int = Field(index=True)
+    room_id: int = Field(default=1, index=True)
+    target: str = Field(default="gate", index=True)  # gate|inner；缺省大门
+    status: str = Field(default="pending", index=True)  # pending|consumed|expired|cancelled
+    result: str = ""  # opened|denied|unknown（consume 后）
+    command_id: str = ""
+    passage_people: int = 0
+    passage_strangers: int = 0
+    created_at: float = Field(default_factory=time.time, index=True)
+    consumed_at: float = 0.0
+
+
+
+class SiteSettings(SQLModel, table=True):
+    """单行站点配置：开门 + Cal 风格预约规则 + 品牌。id 固定为 1。"""
+
+    id: Optional[int] = Field(default=1, primary_key=True)
+    button_open_enabled: bool = True
+    face_auto_open: bool = True
+    require_face_to_open: bool = False
+    pir_assist_enabled: bool = True
+    button_assist_enabled: bool = True
+    grant_window_lead_sec: int = 600
+    open_minute_start: int = 0
+    open_minute_end: int = 1440
+    weekday_mask: int = 127
+    slot_minutes: int = 30
+    min_notice_minutes: int = 30
+    max_advance_days: int = 14
+    buffer_minutes: int = 0
+    max_bookings_per_day: int = 0
+    cancel_min_notice_minutes: int = 60
+    booking_requires_confirm: bool = False
+    allowed_durations: str = "30,60,90,120"
+    notify_before_minutes: int = 30
+    wecom_notify_bookings: bool = False
+    wecom_webhook: str = ""
+    display_name: str = "消防教室"
+    welcome_message: str = ""
+    invoice_title: str = ""
+    invoice_tax_no: str = ""
+    emergency_phone: str = ""
+    default_shift_capacity: int = 12
+    pending_confirm_ttl_sec: int = 900
+    # —— 教室增值功能 ——
+    wifi_ssid: str = ""
+    wifi_password: str = ""
+    wifi_connect_enabled: bool = False
+    service_phones: str = "[]"  # JSON [{label, phone}]
+    printer_enabled: bool = False
+    rank_enabled: bool = True
+    points_enabled: bool = True
+    points_per_hour: int = 1
+    session_valid_hours: int = 0  # 0 = 用到当天结束
+    address: str = ""
+    address_short: str = ""
+    latitude: float = 0.0  # gcj02
+    longitude: float = 0.0
+    service_qr_url: str = ""
+    guide_body: str = (
+        '[{"title":"预约","body":"选择日期与时段后提交。有订阅优先用订阅；否则扣 1 次次卡。"},'
+        '{"title":"开门","body":"大门在首页点开。里门默认识别人脸后由总控自动开。"},'
+        '{"title":"Wi-Fi","body":"到店后打开「我的 → Wi-Fi」查看名称与密码，或一键连接。"},'
+        '{"title":"人脸与验券","body":"人脸只用于门禁。内部券在「验券」输入码核销后获得次卡或订阅。"},'
+        '{"title":"附近餐厅","body":"出教室沿路边走约 3 分钟，可见多家快餐与简餐。","image_url":"","latitude":0,"longitude":0,"location_name":""},'
+        '{"title":"超市","body":"步行约 5 分钟到便利店/超市，可买水和简单午餐。","image_url":"","latitude":0,"longitude":0,"location_name":""},'
+        '{"title":"停车场","body":"门店旁有地面停车位，满位请停路边划线位。","image_url":"","latitude":0,"longitude":0,"location_name":""}]'
+    )
+    features_version: int = 1
+    updated_at: float = Field(default_factory=time.time)
+
+
+class Product(SQLModel, table=True):
+    """次卡 / 订阅 / 课程套餐。一次购买成单，不进分钟钱包。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str = Field(index=True)  # session_pack|subscription|course_pack
+    title: str
+    price_fen: int = 0
+    visit_count: int = 0  # 次卡次数
+    valid_days: int = 0  # 订阅 / 课程套餐天数
+    daily_visits: int = 0  # 订阅每日次数；0=当天不限次
+    course_ids: str = "[]"  # JSON int[]；空数组=全部课程（仅 course_pack）
+    store_ids: str = "[]"  # JSON int[]；空=全部门店可用
+    enabled: bool = True
+    sort_order: int = 0
+    created_at: float = Field(default_factory=time.time)
+
+
+class ProductOrder(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    product_id: int = Field(index=True)
+    amount_fen: int = 0
+    status: str = Field(default="pending_pay", index=True)  # pending_pay|paid|cancelled|voided
+    idempotency_key: str = Field(index=True, unique=True)
+    source: str = "shop"  # shop|voucher
+    voucher_id: Optional[int] = None
+    created_at: float = Field(default_factory=time.time, index=True)
+    paid_at: float = 0.0
+
+
+class Entitlement(SQLModel, table=True):
+    """用户权益：次卡剩余次数、订阅到期、或课程套餐到期。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    product_id: int = Field(index=True)
+    order_id: int = Field(index=True)
+    kind: str = Field(index=True)  # session_pack|subscription|course_pack
+    remaining: int = 0
+    expire_ts: float = 0.0  # 订阅/课程套餐到期；次卡包本身无硬到期
+    used_on_day: str = ""  # YYYY-MM-DD 订阅当日已用计数的日期
+    used_today: int = 0
+    status: str = Field(default="active", index=True)  # active|exhausted|expired|voided
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class Course(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str
+    cover_url: str = ""
+    sort_order: int = 0
+    enabled: bool = True
+    created_at: float = Field(default_factory=time.time)
+
+
+class CourseMaterial(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    course_id: int = Field(index=True)
+    title: str
+    kind: str = Field(index=True)  # pdf|word|ppt|images
+    file_url: str = ""
+    image_urls: str = "[]"  # JSON list
+    require_pack: bool = False
+    sort_order: int = 0
+    enabled: bool = True
+    created_at: float = Field(default_factory=time.time)
+
+
+class Quiz(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str
+    course_id: Optional[int] = Field(default=None, index=True)
+    require_pack: bool = False
+    enabled: bool = True
+    sort_order: int = 0
+    created_at: float = Field(default_factory=time.time)
+
+
+class QuizQuestion(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    quiz_id: int = Field(index=True)
+    kind: str = Field(index=True)  # single|multi|judge
+    stem: str
+    options: str = "[]"  # JSON list of strings
+    answer: str = "[]"  # JSON：单选/判断为 [idx]；多选为 [idx,...]
+    sort_order: int = 0
+
+
+class QuizAttempt(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    quiz_id: int = Field(index=True)
+    score: int = 0
+    total: int = 0
+    detail: str = "[]"
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class VisitWindow(SQLModel, table=True):
+    """次卡用一次后打开的当次有效窗口。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    entitlement_id: int = Field(index=True)
+    booking_id: Optional[int] = Field(default=None, index=True)
+    start_ts: float
+    end_ts: float
+    created_at: float = Field(default_factory=time.time)
+
+
+class Attendance(SQLModel, table=True):
+    """到场分钟：开门到预约结束，封顶预约时长。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    booking_id: int = Field(index=True, unique=True)
+    grant_id: str = Field(default="", index=True)
+    started_at: float = 0.0
+    ended_at: float = 0.0
+    minutes: int = 0
+    settled: bool = Field(default=False, index=True)
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class PointAccount(SQLModel, table=True):
+    user_id: int = Field(primary_key=True)
+    balance: int = 0
+
+
+class PointEntry(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    delta: int
+    minutes: int = 0
+    booking_id: Optional[int] = Field(default=None, index=True)
+    idempotency_key: str = Field(index=True, unique=True)
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class PrintJob(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    booking_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    store_id: int = Field(default=1, index=True)
+    payload: str = "{}"
+    status: str = Field(default="pending", index=True)  # pending|consumed|failed
+    created_at: float = Field(default_factory=time.time, index=True)
+    consumed_at: float = 0.0
+
+
+class Teacher(SQLModel, table=True):
+    """常驻 / 空降老师；在场状态见 TeacherPresence。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    school_id: int = Field(default=1, index=True)
+    name: str = Field(index=True)
+    title: str = ""
+    avatar_url: str = ""
+    kind: str = Field(default="resident", index=True)  # resident|guest
+    bio: str = ""
+    featured: bool = False
+    enabled: bool = True
+    created_at: float = Field(default_factory=time.time)
+
+
+class TeacherShift(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    school_id: int = Field(default=1, index=True)
+    teacher_id: int = Field(index=True)
+    room_id: int = Field(default=1, index=True)
+    start_ts: float = Field(index=True)
+    end_ts: float = Field(index=True)
+    capacity: int = 12
+    created_at: float = Field(default_factory=time.time)
+
+
+class TeacherPresence(SQLModel, table=True):
+    teacher_id: int = Field(primary_key=True)
+    school_id: int = Field(default=1, index=True)
+    on_site: bool = False
+    since_ts: float = 0.0
+
+
+class NotifyOutbox(SQLModel, table=True):
+    """微信订阅消息出站；唯一键防重复入站。"""
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "template_key",
+            "ref_type",
+            "ref_id",
+            name="uq_notify_outbox_dedupe",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    school_id: int = Field(default=1, index=True)
+    user_id: int = Field(index=True)
+    template_key: str = Field(index=True)  # booking_confirm|class_soon
+    ref_type: str = Field(default="booking", index=True)
+    ref_id: str = Field(default="", index=True)
+    payload: str = "{}"
+    status: str = Field(default="queued", index=True)  # queued|sent|skipped
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+
+class DateOverride(SQLModel, table=True):
+    """停约日 / 单日时段覆盖（Cal date override）。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: str = Field(index=True)  # YYYY-MM-DD Asia/Shanghai
+    closed_all_day: bool = True
+    open_minute_start: int = 0
+    open_minute_end: int = 1440
+    note: str = ""
+    created_at: float = Field(default_factory=time.time)
+
+
+class InvoiceRequest(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    order_id: str = Field(index=True)
+    user_id: int = Field(index=True)
+    title: str = ""
+    tax_no: str = ""
+    email: str = ""
+    status: str = Field(default="requested", index=True)  # requested|issued|rejected
+    note: str = ""
+    created_at: float = Field(default_factory=time.time, index=True)
+    updated_at: float = Field(default_factory=time.time)
+
+
+class CenterHeartbeat(SQLModel, table=True):
+    """总控心跳：主键 = store_id（每店一行，互不覆盖）。"""
+
+    id: Optional[int] = Field(default=1, primary_key=True)  # store_id
+    ts: float = 0.0
+    door_adapter: str = ""
+    hot_persons: int = 0
+    version: str = ""
+
+
+class StaffAccount(SQLModel, table=True):
+    """店员身份：管理员录入手机号；首次微信登录再绑 openid。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    openid: Optional[str] = Field(default=None, index=True, unique=True)
+    phone: str = Field(index=True, unique=True)
+    created_at: float = Field(default_factory=time.time)
+    updated_at: float = Field(default_factory=time.time)
+
+
+class StaffStoreRole(SQLModel, table=True):
+    """店长/运维按店许可；同一账号同一店唯一角色。"""
+
+    __table_args__ = (UniqueConstraint("account_id", "store_id", name="uq_staff_store"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    account_id: int = Field(index=True)
+    store_id: int = Field(index=True)
+    role: str = Field(index=True)  # manager|ops
+    created_at: float = Field(default_factory=time.time)
+
+
+class StaffLoginTicket(SQLModel, table=True):
+    """管理后台扫码登录票据。"""
+
+    id: str = Field(primary_key=True)
+    status: str = Field(default="pending", index=True)  # pending|done|expired
+    access_token: str = ""
+    actor: str = ""
+    created_at: float = Field(default_factory=time.time)
+    expires_at: float = Field(index=True)
+
+
+class AdminEvent(SQLModel, table=True):
+    """管理操作与系统事件日志（长期运行只追加，定期可归档）。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    ts: float = Field(default_factory=time.time, index=True)
+    actor: str = Field(default="system", index=True)
+    action: str = Field(index=True)
+    detail: str = ""
+    ref_type: str = ""
+    ref_id: str = ""
+
+
+class RefreshToken(SQLModel, table=True):
+    jti: str = Field(primary_key=True)
+    user_id: int = Field(index=True)
+    expires_at: float = Field(index=True)
+    revoked: bool = False
+
+
+class SensorAlert(SQLModel, table=True):
+    """总控推送的传感器/辅助感知告警；店员确认后由总控回拉。"""
+
+    alert_id: str = Field(primary_key=True)
+    code: str = Field(index=True)
+    severity: str = "warning"  # warning|critical
+    source: str = "center"
+    sensor: str = ""
+    summary: str = ""
+    state: str = Field(default="open", index=True)  # open|suppressed|acked|ignored|recovered
+    handled_by: str = "center"  # center|admin
+    detail_json: str = "{}"
+    note: str = ""
+    reenable_sensor: str = ""  # 店员点重新启用时写入，总控拉回后清空
+    ack_pending_pull: bool = Field(default=False, index=True)
+    created_at: float = Field(default_factory=time.time, index=True)
+    updated_at: float = Field(default_factory=time.time)

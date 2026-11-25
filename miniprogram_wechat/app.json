@@ -1,0 +1,75 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/orderList/orderList",
+    "pages/user/user"
+  ],
+  "subPackages": [
+    {
+      "root": "packageExtra",
+      "name": "extra",
+      "pages": [
+        "booking/booking",
+        "teachers/teachers",
+        "login/login",
+        "faceEnroll/faceEnroll",
+        "shop/shop",
+        "tuangou/tuangou",
+        "wifi/wifi",
+        "service/service",
+        "guide/guide",
+        "rank/rank",
+        "points/points",
+        "stores/stores",
+        "learn/learn",
+        "learnCourse/learnCourse",
+        "learnQuiz/learnQuiz",
+        "productStores/productStores",
+        "staffLogin/staffLogin"
+      ]
+    }
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#c9daf0",
+    "navigationBarTitleText": "消防教室",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f2f7fc",
+    "backgroundColorTop": "#c9daf0"
+  },
+  "tabBar": {
+    "custom": true,
+    "selectedColor": "#2456b8",
+    "color": "#8b95a7",
+    "borderStyle": "white",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "pages/static/icon/home.png",
+        "selectedIconPath": "pages/static/icon/home-in.png"
+      },
+      {
+        "pagePath": "pages/orderList/orderList",
+        "text": "订单",
+        "iconPath": "pages/static/icon/order.png",
+        "selectedIconPath": "pages/static/icon/order-in.png"
+      },
+      {
+        "pagePath": "pages/user/user",
+        "text": "我的",
+        "iconPath": "pages/static/icon/my.png",
+        "selectedIconPath": "pages/static/icon/my-in.png"
+      }
+    ]
+  },
+  "lazyCodeLoading": "requiredComponents",
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于计算你到各门店的距离，并在地图中打开位置"
+    }
+  },
+  "requiredPrivateInfos": ["getLocation"],
+  "sitemapLocation": "sitemap.json"
+}

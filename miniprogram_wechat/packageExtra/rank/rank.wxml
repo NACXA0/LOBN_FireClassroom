@@ -1,0 +1,15 @@
+<view class="page">
+  <glass-back title="学习排行" />
+  <view class="card me" wx:if="{{me}}">
+    <text>我的名次 第 {{me.rank}} · {{me.minutes}} 分钟</text>
+  </view>
+  <view class="empty" wx:if="{{!items.length}}">
+    <view class="empty-title">本周还没有到场记录</view>
+    <view class="text-link" bindtap="goBook">去预约</view>
+  </view>
+  <view class="card row" wx:for="{{items}}" wx:key="user_id">
+    <text class="r">{{item.rank}}</text>
+    <text class="n">{{item.nickname}}</text>
+    <text class="m">{{item.minutes}} 分</text>
+  </view>
+</view>
