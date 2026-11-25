@@ -1,5 +1,7 @@
 {
-  "navigationBarTitleText": "券码核销",
-  "navigationBarBackgroundColor": "#c9daf0",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "glass-back": "/components/glass-back/index",
+    "login-drawer": "/components/login-drawer/index"
+  }
 }

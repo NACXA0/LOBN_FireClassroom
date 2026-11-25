@@ -1,6 +1,7 @@
 {
   "navigationStyle": "custom",
   "usingComponents": {
-    "glass-back": "/components/glass-back/index"
+    "glass-back": "/components/glass-back/index",
+    "login-drawer": "/components/login-drawer/index"
   }
 }

@@ -34,6 +34,8 @@ Page({
   data: {
     gateText: '…',
     innerText: '…',
+    gateStatus: 'unknown',
+    innerStatus: 'unknown',
     gateConnected: false,
     gateDisabled: false,
     gateBtnLabel: '开大门',
@@ -52,6 +54,7 @@ Page({
     permitAllowed: false,
     heroes: [],
     addressShort: '',
+    storeName: '',
     hasGate: true,
     hasInner: true,
     showGateBtn: true,
@@ -60,7 +63,18 @@ Page({
     menuTop: 48,
     sidePad: 8,
     navTotal: 88,
-    backSize: 32
+    backSize: 32,
+    mainMode: 'door',
+    nearStore: false,
+    warnText: '',
+    warnLevel: '',
+    warnProductId: 0,
+    wrongHint: '',
+    ctaLabel: '开门',
+    ctaDisabled: false,
+    ctaReason: '',
+    ctaKind: 'open',
+    doorSheet: false
   },
   _timer: null,
   _offset: 0,
@@ -80,6 +94,7 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 0 })
     }
+    bridge.trackEvent('drill', 'open')
     this._paintDoorCache()
     this._paintPermitCache()
     this._tickFromCache()
@@ -87,6 +102,10 @@ Page({
     this.loadDoors()
     this.loadBoard()
     this.loadPermit()
+    this.loadWarn()
+    this.detectNear()
+    this.loadWrongHint()
+    this.refreshCta()
   },
   onHide() {
     this._clearTimer()
@@ -153,6 +172,8 @@ Page({
       showGateBtn,
       showInnerLink,
       primaryIsInner,
+      gateStatus: gate,
+      innerStatus: inner,
       gateText: hasGate ? STATUS_MAP[gate] || '未知' : '—',
       innerText: hasInner ? STATUS_MAP[inner] || '未知' : '—',
       gateConnected: connected,
@@ -162,26 +183,69 @@ Page({
       gateError
     })
   },
+  _paintStoreName(store) {
+    if (!store) return
+    const name = (store.name || store.display_name || store.address_short || '').trim()
+    if (!name) return
+    this.setData({
+      storeName: name,
+      addressShort: store.address_short || name
+    })
+  },
   loadFeatures() {
     const sid = this._storeId()
+    const cachedStore = storeCtx.getSelectedCached()
+    if (cachedStore) this._paintStoreName(cachedStore)
+
     const cached =
       cache.pubGet(storeCtx.storeKey(sid, 'features')) ||
       cache.pubGet('features') ||
       cache.pubGet('selectedStore')
     if (cached && cached.data) {
       const f = cached.data
+      this._paintStoreName({
+        id: f.store_id || f.id,
+        name: f.display_name || f.name,
+        address_short: f.address_short,
+        has_gate: f.has_gate,
+        has_inner: f.has_inner
+      })
       this.setData({
-        addressShort: f.address_short || f.display_name || f.name || '',
         hasGate: f.has_gate !== false,
         hasInner: f.has_inner !== false
       })
       if (f.id && !sid) storeCtx.setSelected(f)
+      else if (f.store_id && !sid) {
+        storeCtx.setSelected({
+          id: f.store_id,
+          name: f.display_name,
+          address_short: f.address_short,
+          has_gate: f.has_gate,
+          has_inner: f.has_inner
+        })
+      }
     }
+
+    // 列表选默认门店并展示名称（无本地选择时取第一家）
+    bridge.listStores(
+      (res) => {
+        const items = (res && res.items) || []
+        if (!items.length) return
+        let cur = items.find((s) => s.id === storeCtx.getSelectedId()) || items.find((s) => s.current) || items[0]
+        storeCtx.setSelected(cur)
+        this._paintStoreName(cur)
+      },
+      () => {}
+    )
+
     bridge.siteFeatures(
       (f) => {
-        const id = f.store_id || sid || 1
+        const id = f.store_id || storeCtx.getSelectedId() || 1
         cache.pubSet(storeCtx.storeKey(id, 'features'), f, Date.now() + 60 * 1000)
         cache.pubSet('features', f, Date.now() + 60 * 1000)
+        if (f.media_public_base) {
+          app.globalData.mediaPublicBase = f.media_public_base
+        }
         if (!storeCtx.getSelectedId()) {
           storeCtx.setSelected({
             id,
@@ -191,8 +255,12 @@ Page({
             has_inner: f.has_inner
           })
         }
+        this._paintStoreName({
+          id,
+          name: f.display_name,
+          address_short: f.address_short
+        })
         this.setData({
-          addressShort: f.address_short || f.display_name || '',
           hasGate: f.has_gate !== false,
           hasInner: f.has_inner !== false
         })
@@ -259,7 +327,7 @@ Page({
           const userId = this._uid() || id
           if (!userId) return
           cache.setOpenPermit(userId, p || { allowed: false })
-          this.setData({ permitAllowed: !!(p && p.allowed) })
+          this.setData({ permitAllowed: !!(p && p.allowed) }, () => this.refreshCta())
         },
         () => {
           // 失败保留旧许可缓存
@@ -316,11 +384,14 @@ Page({
       const bo = b.statusLabel === '在场' ? 0 : 1
       return ao - bo
     })
-    this.setData({
-      next,
-      emergencyPhone: board.emergency_phone || '',
-      heroes
-    })
+    this.setData(
+      {
+        next,
+        emergencyPhone: board.emergency_phone || '',
+        heroes
+      },
+      () => this.refreshCta()
+    )
     if (next && next.start_ts) {
       this._targetMs = serverTs + Number(next.starts_in_sec || 0) * 1000
       this._startCountdown()
@@ -382,9 +453,36 @@ Page({
       if (ok) next()
     })
   },
+  noop() {},
+  _setTabBarHidden(hidden) {
+    try {
+      if (hidden) wx.hideTabBar({ animation: false })
+      else wx.showTabBar({ animation: false })
+    } catch (e) {}
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().setData({ hidden: !!hidden })
+    }
+  },
   onOpenGate() {
-    if (this.data.gateDisabled || this.data.gateBusy) return
-    const target = this.data.primaryIsInner ? 'inner' : 'gate'
+    if (this.data.gateBusy) return
+    // 仅一扇门时直接开；两扇则二次确认选择
+    const both = this.data.hasGate && this.data.hasInner
+    if (!both) {
+      const target = this.data.hasInner && !this.data.hasGate ? 'inner' : 'gate'
+      this._needLogin(() => this._requestDoor(target))
+      return
+    }
+    this.setData({ doorSheet: true })
+    this._setTabBarHidden(true)
+  },
+  closeDoorSheet() {
+    this.setData({ doorSheet: false })
+    this._setTabBarHidden(false)
+  },
+  onPickDoor(e) {
+    const target = e.currentTarget.dataset.target === 'inner' ? 'inner' : 'gate'
+    this.setData({ doorSheet: false })
+    this._setTabBarHidden(false)
     this._needLogin(() => this._requestDoor(target))
   },
   onOpenInner() {
@@ -409,6 +507,10 @@ Page({
         this.setData({ gateBusy: false, gateLoadingLate: false })
         if (data && data.accepted) {
           this.setData({ openMsg: data.message || '已请求，请稍候' })
+          bridge.trackEvent('drill', 'door_open', true)
+          try {
+            wx.vibrateShort({ type: 'light' })
+          } catch (e) {}
           const uid = this._uid()
           if (uid) {
             cache.setOpenPermit(uid, {
@@ -460,5 +562,155 @@ Page({
     const phone = this.data.emergencyPhone
     if (!phone) return
     wx.makePhoneCall({ phoneNumber: phone })
+  },
+  loadWarn() {
+    if (!app.globalData.isLogin) {
+      this.setData({ warnText: '', warnLevel: '', warnProductId: 0 })
+      return
+    }
+    bridge.shopMe(
+      (s) => {
+        bridge.listProducts(
+          (plist) => {
+            const items = (plist && plist.items) || plist || []
+            const packs = (Array.isArray(items) ? items : []).filter((p) => p.kind === 'session_pack')
+            const single = packs.find((p) => (p.visit_count || 0) <= 1) || packs[0]
+            const singleFen = single ? single.price_fen : 0
+            const singleLabel = singleFen ? '¥' + (singleFen / 100).toFixed(0) + '/次' : ''
+            const remain = (s && s.session_remaining) || 0
+            let warnText = ''
+            let warnLevel = ''
+            let warnProductId = 0
+            if (remain === 1) {
+              warnText =
+                '将用尽：这周用完这 1 次，下周按单次付费' +
+                (singleLabel ? '（' + singleLabel + '）' : '')
+              warnLevel = 'danger'
+              warnProductId = (single && single.id) || 0
+            } else if (remain > 0 && remain <= 3) {
+              warnText =
+                '这周用完这 ' +
+                remain +
+                ' 次，下周按单次付费' +
+                (singleLabel ? '（' + singleLabel + '）' : '')
+              warnLevel = ''
+            } else if (s && s.subscription_active && s.subscription_expire_ts) {
+              const left = s.subscription_expire_ts - Date.now() / 1000
+              if (left > 0 && left <= 7 * 86400) {
+                const d = new Date(s.subscription_expire_ts * 1000)
+                warnText =
+                  '订阅将于 ' +
+                  d.getFullYear() +
+                  '-' +
+                  pad(d.getMonth() + 1) +
+                  '-' +
+                  pad(d.getDate()) +
+                  ' 到期'
+                warnLevel = ''
+              }
+            }
+            this.setData({ warnText, warnLevel, warnProductId })
+          },
+          () => {
+            const remain = (s && s.session_remaining) || 0
+            if (remain > 0 && remain <= 3) {
+              this.setData({
+                warnText: '这周用完这 ' + remain + ' 次，下周按单次付费',
+                warnLevel: remain === 1 ? 'danger' : '',
+                warnProductId: 0
+              })
+            }
+          }
+        )
+      },
+      () => {}
+    )
+  },
+  onWarnTap() {
+    if (this.data.warnLevel !== 'danger') return
+    bridge.trackEvent('drill', 'warn_tap', true)
+    wx.navigateTo({ url: '/packageShop/shop/shop' })
+  },
+  detectNear() {
+    const sid = this._storeId()
+    bridge.listStores(
+      (res) => {
+        const items = (res && res.items) || []
+        const cur = items.find((s) => s.id === sid) || items[0]
+        if (!cur || !cur.has_location) {
+          this.setData({ nearStore: false }, () => this.refreshCta())
+          return
+        }
+        wx.getLocation({
+          type: 'gcj02',
+          success: (loc) => {
+            const d = this._haversine(loc.latitude, loc.longitude, cur.latitude, cur.longitude)
+            this.setData({ nearStore: d <= 200 }, () => this.refreshCta())
+          },
+          fail: () => this.setData({ nearStore: false }, () => this.refreshCta())
+        })
+      },
+      () => {}
+    )
+  },
+  _haversine(lat1, lng1, lat2, lng2) {
+    const toRad = (x) => (x * Math.PI) / 180
+    const R = 6371000
+    const dLat = toRad(lat2 - lat1)
+    const dLng = toRad(lng2 - lng1)
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
+    return 2 * R * Math.asin(Math.sqrt(a))
+  },
+  loadWrongHint() {
+    const last = wx.getStorageSync('lobn_last_open_ts') || 0
+    const now = Date.now()
+    wx.setStorageSync('lobn_last_open_ts', now)
+    if (!app.globalData.isLogin) {
+      this.setData({ wrongHint: '' })
+      return
+    }
+    const idle = !last || now - last > 7 * 86400000
+    if (!idle) {
+      this.setData({ wrongHint: '' })
+      return
+    }
+    bridge.learnDashboard(
+      (d) => {
+        const n = (d && d.open_wrongs) || 0
+        this.setData({ wrongHint: n > 0 ? '还有 ' + n + ' 道错题没复习' : '' })
+      },
+      () => this.setData({ wrongHint: '' })
+    )
+  },
+  goMineWrongs() {
+    wx.switchTab({ url: '/pages/user/user' })
+  },
+  refreshCta() {
+    const next = this.data.next
+    const soon = next && next.start_ts && next.start_ts * 1000 - Date.now() < 2 * 3600 * 1000
+    let mainMode = 'door'
+    if (soon) mainMode = 'countdown'
+    else if (this.data.nearStore) mainMode = 'door'
+    let ctaLabel = '开门'
+    let ctaDisabled = false
+    let ctaReason = ''
+    let ctaKind = 'open'
+    if (mainMode === 'countdown' && !this.data.nearStore && !this.data.permitAllowed) {
+      ctaLabel = '查看这场'
+      ctaKind = 'view'
+    } else if (!this.data.hasGate && !this.data.hasInner) {
+      ctaDisabled = true
+      ctaReason = '本店未配置门禁'
+    }
+    this.setData({ mainMode, ctaLabel, ctaDisabled, ctaReason, ctaKind })
+  },
+  onPrimary() {
+    if (this.data.ctaKind === 'view') {
+      this.onBook()
+      return
+    }
+    this.onOpenGate()
   }
 })

@@ -26,7 +26,10 @@
         "rank/rank",
         "points/points",
         "staffLogin/staffLogin",
-        "orders/orders"
+        "orders/orders",
+        "settings/settings",
+        "terms/terms",
+        "privacy/privacy"
       ]
     },
     {
@@ -43,7 +46,9 @@
       "name": "learnExtra",
       "pages": [
         "learnCourse/learnCourse",
-        "learnQuiz/learnQuiz"
+        "learnQuiz/learnQuiz",
+        "wrongs/wrongs",
+        "weekly/weekly"
       ]
     }
   ],
@@ -54,11 +59,11 @@
     },
     "pages/learn/learn": {
       "network": "all",
-      "packages": ["learnExtra", "booking"]
+      "packages": ["booking", "shop"]
     },
     "pages/user/user": {
-      "network": "wifi",
-      "packages": ["userExtra", "shop"]
+      "network": "all",
+      "packages": ["learnExtra", "userExtra"]
     }
   },
   "window": {
@@ -78,13 +83,13 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "教室",
+        "text": "消操",
         "iconPath": "pages/static/icon/home.png",
         "selectedIconPath": "pages/static/icon/home-in.png"
       },
       {
         "pagePath": "pages/learn/learn",
-        "text": "学习",
+        "text": "教室",
         "iconPath": "pages/static/icon/learn.png",
         "selectedIconPath": "pages/static/icon/learn-in.png"
       },

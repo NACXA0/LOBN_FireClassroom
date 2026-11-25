@@ -4,16 +4,17 @@ Component({
   data: {
     selected: 0,
     solidGlass: false,
+    hidden: false,
     list: [
       {
         pagePath: '/pages/index/index',
-        text: '教室',
+        text: '消操',
         iconPath: '/pages/static/icon/home.png',
         selectedIconPath: '/pages/static/icon/home-in.png'
       },
       {
         pagePath: '/pages/learn/learn',
-        text: '学习',
+        text: '教室',
         iconPath: '/pages/static/icon/learn.png',
         selectedIconPath: '/pages/static/icon/learn-in.png'
       },

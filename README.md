@@ -7,7 +7,7 @@
 | 路径 | 说明 |
 |------|------|
 | [START.sh](START.sh) | 唯一入口（开发 / 生产同构） |
-| [miniprogram_wechat/](miniprogram_wechat/) | 微信小程序（Tab：教室 / 学习 / 我的；业务页分包）；开发者工具打开此目录 |
+| [miniprogram_wechat/](miniprogram_wechat/) | 微信小程序（Tab：消操 / 教室 / 我的；业务页分包）；开发者工具打开此目录 |
 | [backend/](backend/) | FastAPI：预约 / 次卡订阅 / 验券 / 门禁 / 排行积分 / 店员 API |
 | [frontend_admin/](frontend_admin/) | 管理后台（React · Vite）；生产构建到 `dist/` |
 | [deploy/](deploy/) | 公网 / 内网 Caddyfile |
@@ -32,7 +32,9 @@ LOBN_FireClassroom/backend/
 LOBN_FireClassroom/frontend_admin/dist/
 ```
 
-本地调试小程序：`wx.setStorageSync('baseUrl', 'http://127.0.0.1:8900')`  
+小程序环境：`miniprogram_wechat/config.js`（从 `config.example.js` 复制；`./START.sh` → 环境修复可生成）。  
+与后端一样用 **`is_prod`**：`false` 默认连 `baseUrlDev`（本地 :8900），允许设置页改 API；`true` 强制 `baseUrlProd`。  
+发版前两边都把 `is_prod` 改为 `true`。  
 学员登录：仅 `wx.login` 换 JWT，**无需手机号与账号密码**；可选用微信头像/昵称填写能力。  
 老师：管理后台「老师」页维护常驻/空降、排班容量、到岗；首页英雄栏与下一场倒计时。  
 购买：次卡 / 订阅一次成单（不做分钟充值）。预约扣权益，席位仍按老师场次容量。  

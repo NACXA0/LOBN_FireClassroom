@@ -7,6 +7,11 @@
   padding: 0 32rpx calc(16rpx + env(safe-area-inset-bottom));
   pointer-events: none;
 }
+.dock-wrap.off {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 .dock {
   pointer-events: auto;
   display: flex;
@@ -43,7 +48,7 @@
   transition: background 200ms cubic-bezier(0.22, 0.9, 0.32, 1);
 }
 .pill.on {
-  background: #d6e4ff;
+  background: var(--glass-pill, #d6e4ff);
 }
 .icon {
   width: 48rpx;
@@ -53,12 +58,14 @@
 }
 .lab {
   margin-top: 2rpx;
-  font-size: 22rpx;
-  color: #8b95a7;
+  font-size: var(--fs-sub, 28rpx);
+  line-height: 1.4;
+  color: var(--c-hint, #8b95a7);
   position: relative;
   z-index: 1;
 }
 .lab.on {
-  color: #2456b8;
+  color: var(--c-blue-deep, #2456b8);
   font-weight: 600;
 }
+

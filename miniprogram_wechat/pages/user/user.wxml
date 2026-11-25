@@ -1,65 +1,98 @@
 <view class="page tab-safe">
-  <shell-nav title="我的" />
-  <view class="body">
-    <view class="card header">
-      <button class="avatar-btn" hover-class="none" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" wx:if="{{isLogin}}">
-        <image class="avatar" src="{{avatar || '/logo.png'}}" mode="aspectFill" />
-      </button>
-      <image class="avatar" src="/logo.png" mode="aspectFill" wx:else />
-      <view class="info">
-        <block wx:if="{{isLogin}}">
-          <input
-            class="nickname"
-            type="nickname"
-            value="{{nickname}}"
-            placeholder="点击填写微信昵称"
-            bindblur="onNicknameBlur"
-            bindchange="onNicknameBlur"
-          />
-          <view class="meta">人脸：{{faceLabel}}</view>
-        </block>
-        <block wx:else>
-          <view class="nickname">未登录</view>
-          <view class="meta">微信一键登录</view>
-        </block>
+  <!-- 原版个人中心：色头 + 身份 -->
+  <view class="brand-head">
+    <view class="brand-title">我的</view>
+    <view class="user-row" bindtap="onHeaderTap" hover-class="row-press">
+      <image class="avatar" src="{{avatar || '/logo.png'}}" mode="aspectFill" />
+      <view class="u-info">
+        <view class="u-name">{{isLogin ? (nickname || '微信用户') : '点击登录'}}</view>
+        <view class="u-sub">{{isLogin ? '学习指挥台' : '登录后同步进度'}}</view>
       </view>
+      <view class="gear" wx:if="{{isLogin}}" catchtap="goSettings" hover-class="gear-press">⚙</view>
     </view>
-
-    <view class="card balance" wx:if="{{isLogin}}">
-      <view class="bal-item">
-        <view class="num">{{sessionRemaining}}</view>
-        <view class="lab">剩余次数</view>
-      </view>
-      <view class="divider"></view>
-      <view class="bal-item">
-        <view class="num sub">{{subLabel}}</view>
-        <view class="lab">订阅</view>
-      </view>
-      <view class="divider"></view>
-      <view class="bal-item">
-        <view class="num sub">{{packLabel}}</view>
-        <view class="lab">课程套餐</view>
-      </view>
-    </view>
-
-    <view class="card points" wx:if="{{isLogin && showPoints}}" bindtap="goPoints">
-      <text>积分 {{pointsBalance}}</text>
-      <text class="arrow">›</text>
-    </view>
-
-    <view class="card menu" wx:if="{{isLogin}}">
-      <view class="cell" bindtap="goOrders"><text>我的预约</text><text class="arrow">›</text></view>
-      <view class="cell" bindtap="goShop"><text>订阅与次卡</text><text class="arrow">›</text></view>
-      <view class="cell" bindtap="goLearn"><text>学习</text><text class="arrow">›</text></view>
-      <view class="cell" bindtap="goRedeem"><text>验券</text><text class="arrow">›</text></view>
-      <view class="cell" wx:if="{{showWifi}}" bindtap="goWifi"><text>Wi-Fi</text><text class="arrow">›</text></view>
-      <view class="cell" wx:if="{{showService}}" bindtap="goService"><text>客服</text><text class="arrow">›</text></view>
-      <view class="cell" bindtap="goGuide"><text>指引</text><text class="arrow">›</text></view>
-      <view class="cell" bindtap="goFace"><text>人脸录入</text><text class="arrow">›</text></view>
-      <view class="cell" wx:if="{{showRank}}" bindtap="goRank"><text>学习排行</text><text class="arrow">›</text></view>
-      <view class="cell danger" bindtap="logout"><text>退出登录</text></view>
-    </view>
-
-    <button class="primary-btn" wx:if="{{!isLogin}}" hover-class="button-click" bindtap="goLogin">微信登录</button>
   </view>
+
+  <view class="panel">
+    <!-- 账户数字条：对齐原版 account-box -->
+    <view class="account-box" wx:if="{{isLogin}}">
+      <view class="account-top">考得怎么样</view>
+      <view class="account-bottom">
+        <view class="acc-item" wx:if="{{tier === 'exact'}}">
+          <text class="num">{{passPct}}%</text>
+          <text>通过率</text>
+        </view>
+        <view class="acc-item" wx:elif="{{tier === 'band'}}">
+          <text class="num">{{bandLow}}–{{bandHigh}}%</text>
+          <text>区间</text>
+        </view>
+        <view class="acc-item" wx:else bindtap="goFirstMock" hover-class="row-press">
+          <text class="num">{{answered}}</text>
+          <text>已答题</text>
+        </view>
+        <view class="acc-item" wx:if="{{showMinutes}}">
+          <text class="num">{{weekMinutes}}</text>
+          <text>本周分钟</text>
+        </view>
+        <view class="acc-item" wx:if="{{showWrongs}}" bindtap="goWrongs" hover-class="row-press">
+          <text class="num">{{openWrongs || 0}}</text>
+          <text>待复习</text>
+        </view>
+        <view class="acc-item" wx:elif="{{todayTask}}" bindtap="onPrimary" hover-class="row-press">
+          <text class="num">1</text>
+          <text>今日事</text>
+        </view>
+      </view>
+      <view class="basis" wx:if="{{basis}}">{{basis}}</view>
+      <view class="basis link" wx:if="{{tier === 'locked'}}" bindtap="goFirstMock" hover-class="row-press">做完第一次模考，开启趋势 ›</view>
+    </view>
+
+    <view class="account-box locked" wx:else bindtap="goLogin" hover-class="row-press">
+      <view class="account-top">刷 10 题，解锁通过率</view>
+      <view class="basis">登录后同步错题与学习时长</view>
+    </view>
+
+    <!-- 双色引导条：原版 line-box -->
+    <view class="line-box" wx:if="{{isLogin && todayTask}}">
+      <view class="line-item primary" bindtap="onPrimary" hover-class="row-press">
+        <text class="line-lab">今日</text>
+        <text class="line-val">{{todayTask.label}}</text>
+      </view>
+      <view class="line-item warm" bindtap="goQuizzes" hover-class="row-press">
+        <text class="line-lab">继续</text>
+        <text class="line-val">刷题入口</text>
+      </view>
+    </view>
+
+    <!-- 常用功能宫格 -->
+    <view class="control-box">
+      <view class="control-title">常用功能</view>
+      <view class="control">
+        <view class="ctrl" bindtap="goWrongs" hover-class="row-press">
+          <view class="ico">错</view>
+          <text>错题本</text>
+        </view>
+        <view class="ctrl" bindtap="goWeekly" hover-class="row-press">
+          <view class="ico">报</view>
+          <text>学习周报</text>
+        </view>
+        <view class="ctrl" bindtap="goQuizzes" hover-class="row-press">
+          <view class="ico">题</view>
+          <text>继续刷题</text>
+        </view>
+        <view class="ctrl" bindtap="onSettingsOrLogin" hover-class="row-press">
+          <view class="ico">设</view>
+          <text>设置</text>
+        </view>
+      </view>
+      <view class="lock-hint" wx:if="{{!isLogin}}">点任意入口登录</view>
+    </view>
+
+    <view class="net-fail" wx:if="{{netFail}}" bindtap="reload">网络不太顺畅，点击刷新</view>
+  </view>
+
+  <view class="cta-dock">
+    <button class="primary-btn" hover-class="button-click" bindtap="onPrimary">{{ctaLabel}}</button>
+  </view>
+
+  <login-drawer />
 </view>

@@ -1,5 +1,6 @@
 {
-  "navigationBarTitleText": "Wi-Fi",
-  "navigationBarBackgroundColor": "#c9daf0",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "glass-back": "/components/glass-back/index"
+  }
 }

@@ -1,6 +1,19 @@
-.page { padding: 0 var(--sp-4) var(--sp-4); min-height: 100vh; background: var(--c-bg); }
-.cell { display: flex; align-items: center; justify-content: space-between; margin-top: var(--sp-2); }
-.title { font-size: var(--fs-body); font-weight: 600; }
-.meta { font-size: 24rpx; color: var(--c-muted); margin-top: 4rpx; }
-.arrow { color: var(--c-hint); font-size: 40rpx; }
-.empty { text-align: center; color: var(--c-muted); padding: var(--sp-6); }
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-top: 120rpx;
+}
+.cell-main {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  font-size: var(--fs-headline);
+  font-weight: 600;
+  color: var(--c-ink);
+}
+.meta {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin-top: var(--sp-1);
+}

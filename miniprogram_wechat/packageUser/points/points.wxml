@@ -1,14 +1,16 @@
-<view class="page">
+<view class="page page-pad">
   <glass-back title="积分" />
-  <view class="card bal">
+  <view class="sheet bal">
     <view class="num">{{balance}}</view>
     <view class="lab">当前积分（不可抵扣）</view>
   </view>
-  <view class="card row" wx:for="{{items}}" wx:key="id">
-    <view>
-      <view class="d">+{{item.delta}} 分</view>
-      <view class="m">到场 {{item.minutes}} 分钟</view>
+  <view class="sheet list" wx:if="{{items.length}}">
+    <view class="ui-row" wx:for="{{items}}" wx:key="id">
+      <view>
+        <view class="d">+{{item.delta}} 分</view>
+        <view class="m">到场 {{item.minutes}} 分钟</view>
+      </view>
+      <view class="t">{{item.timeLabel}}</view>
     </view>
-    <view class="t">{{item.timeLabel}}</view>
   </view>
 </view>

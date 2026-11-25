@@ -5,14 +5,6 @@
 .body {
   padding: var(--sp-4);
 }
-.empty-block {
-  padding: var(--sp-5) 0;
-}
-.empty-title {
-  font-size: var(--fs-body);
-  color: var(--c-muted);
-  margin-bottom: var(--sp-4);
-}
 .order-card {
   margin-bottom: var(--sp-5);
 }
@@ -22,21 +14,21 @@
   justify-content: space-between;
 }
 .time .hour {
-  font-size: var(--fs-body);
+  font-size: var(--fs-headline);
   font-weight: 600;
   color: var(--c-ink);
 }
 .time .date {
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
   color: var(--c-muted);
-  margin-top: 4rpx;
+  margin-top: var(--sp-1);
 }
 .total {
   font-size: var(--fs-sub);
   color: var(--c-blue-deep);
   border: 1rpx solid var(--c-blue);
-  border-radius: 999rpx;
-  padding: 8rpx 20rpx;
+  border-radius: var(--r-pill);
+  padding: var(--sp-1) var(--sp-4);
 }
 .meta {
   display: flex;
@@ -49,11 +41,11 @@
   font-size: var(--fs-sub);
   color: var(--c-blue-deep);
   background: var(--c-blue-soft);
-  padding: 4rpx 12rpx;
-  border-radius: 8rpx;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
 }
 .oid {
-  font-size: 24rpx;
+  font-size: var(--fs-caption);
   color: var(--c-hint);
   flex: 1;
   text-align: right;

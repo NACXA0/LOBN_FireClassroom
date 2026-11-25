@@ -1,0 +1,17 @@
+<scroll-view class="page" scroll-y>
+  <view class="h1">消防教室隐私政策</view>
+  <view class="p">我们重视您的隐私。本政策说明我们如何收集、使用与保护信息。</view>
+  <view class="h2">一、我们收集的信息</view>
+  <view class="p">微信登录标识（openid）、您自愿填写的昵称与头像、预约与到场记录、答题与学习进度、开门与签到相关日志。</view>
+  <view class="h2">二、人脸信息</view>
+  <view class="p">仅在您主动录入时处理人脸图像，用于教室通行识别。您可拒绝录入，但部分开门能力可能受限。</view>
+  <view class="h2">三、位置信息</view>
+  <view class="p">在您授权后用于估算与门店距离、展示就近教室。可随时在系统设置中关闭定位。</view>
+  <view class="h2">四、信息使用</view>
+  <view class="p">用于提供通行、预约、学习、客服与安全保障，不会出售您的个人信息。</view>
+  <view class="h2">五、存储与安全</view>
+  <view class="p">数据保存在受控服务器中，采取合理的技术与管理措施防止未经授权的访问。</view>
+  <view class="h2">六、您的权利</view>
+  <view class="p">您可在「我的 · 设置」中退出登录。如需查阅或删除个人信息，请通过教室联系方式提出申请。</view>
+  <view class="p muted">本政策与用户协议同时生效。继续使用服务即表示您已知悉本政策。</view>
+</scroll-view>

@@ -11,26 +11,26 @@ Page({
     this.setData({ code: e.detail.value, formError: '' })
   },
   onRedeem() {
-    if (!app.globalData.isLogin) {
-      wx.navigateTo({ url: '/packageUser/login/login' })
-      return
-    }
     const code = (this.data.code || '').trim()
     if (!code) {
       this.setData({ formError: '请输入券码' })
       return
     }
-    bridge.redeemVoucher(
-      code,
-      (data) => {
-        wx.showModal({
-          title: '核销成功',
-          content: (data && data.message) || '已获得权益',
-          showCancel: false
-        })
-        this.setData({ code: '', formError: '' })
-      },
-      (err) => this.setData({ formError: (err && err.detail) || '券无效' })
-    )
+    app.requireLogin((ok) => {
+      if (!ok) return
+      bridge.redeemVoucher(
+        code,
+        (data) => {
+          wx.showModal({
+            title: '核销成功',
+            content: (data && data.message) || '已获得权益',
+            showCancel: false
+          })
+          this.setData({ code: '', formError: '' })
+        },
+        (err) => this.setData({ formError: (err && err.detail) || '券无效' })
+      )
+    })
   }
 })
+

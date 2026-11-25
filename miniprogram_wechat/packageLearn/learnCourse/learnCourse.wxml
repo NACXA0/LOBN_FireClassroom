@@ -1,11 +1,27 @@
-<view class="page">
+<view class="page page-pad">
   <glass-back title="{{title || '课件'}}" />
-  <view class="card cell" wx:for="{{materials}}" wx:key="id" data-id="{{item.id}}" data-locked="{{item.locked}}" bindtap="onOpen">
-    <view>
-      <view class="title">{{item.title}}</view>
-      <view class="meta">{{item.kindLabel}}<text wx:if="{{item.require_pack}}"> · {{item.locked?'需套餐':'已解锁'}}</text></view>
+  <view class="sheet">
+    <view
+      class="ui-row"
+      wx:for="{{materials}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      data-locked="{{item.locked}}"
+      bindtap="onOpen"
+      hover-class="row-press"
+    >
+      <view class="cell-main">
+        <view class="title">{{item.title}}</view>
+        <view class="meta">
+          {{item.kindLabel}}
+          <text wx:if="{{item.require_pack}}"> · {{item.locked ? '需套餐' : '已解锁'}}</text>
+        </view>
+      </view>
+      <text class="ui-chevron">›</text>
     </view>
-    <text class="arrow">›</text>
   </view>
-  <view class="empty" wx:if="{{!materials.length}}">暂无课件</view>
+  <view class="empty-block" wx:if="{{!materials.length}}">
+    <view class="empty-title">暂无课件</view>
+  </view>
+  <login-drawer />
 </view>

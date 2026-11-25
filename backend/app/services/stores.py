@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.config import settings
 from app.models import Room, SiteSettings, Store
 from app.services import site_settings as settings_svc
 from app.services.classroom import get_primary_room, room_public_dict
@@ -126,6 +127,8 @@ def features_for_store(store: Store, cfg: SiteSettings) -> dict:
         "guide": settings_svc.parse_guide_body(store.guide_body or cfg.guide_body),
         "features_version": int(cfg.features_version or 1),
         "updated_at": cfg.updated_at,
+        # 固定媒体路径前缀：库内存 /uploads/... 或绝对 URL；客户端用此拼 ESA
+        "media_public_base": (settings.media_public_base or "").rstrip("/"),
     }
 
 
@@ -178,12 +181,14 @@ async def ensure_default_store(session: AsyncSession) -> Store:
         return existing
     room = await get_primary_room(session)
     cfg = await settings_svc.get_or_create(session)
+    name = (cfg.display_name or room.name or "消防教室").strip() or "消防教室"
+    short = (cfg.address_short or "").strip() or name
     store = Store(
         id=1,
-        name=cfg.display_name or room.name or "消防教室",
+        name=name,
         room_id=room.id or 1,
         address=cfg.address or "",
-        address_short=cfg.address_short or "",
+        address_short=short,
         latitude=float(cfg.latitude or 0),
         longitude=float(cfg.longitude or 0),
         service_qr_url=cfg.service_qr_url or "",

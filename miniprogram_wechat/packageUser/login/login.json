@@ -1,5 +1,6 @@
 {
-  "navigationBarTitleText": "微信登录",
-  "navigationBarBackgroundColor": "#c9daf0",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "login-drawer": "/components/login-drawer/index"
+  }
 }

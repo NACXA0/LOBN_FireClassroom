@@ -1,15 +1,64 @@
-.page { padding: 0 var(--sp-4) var(--sp-4); min-height: 100vh; background: var(--c-bg); }
-.loc-hint { margin-top: var(--sp-2); font-size: 24rpx; color: var(--c-hint); }
-.store { margin-top: var(--sp-2); }
-.store.on { border-color: var(--c-blue); }
-.row { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
-.name { font-size: var(--fs-body); font-weight: 700; flex: 1; min-width: 0; }
-.dist { font-size: var(--fs-sub); color: var(--c-blue); font-weight: 600; white-space: nowrap; }
-.cur { margin-left: 12rpx; font-size: 24rpx; color: var(--c-blue); font-weight: 500; }
-.addr { margin-top: 8rpx; color: var(--c-muted); font-size: var(--fs-sub); }
-.map-hint { margin-top: 8rpx; font-size: 24rpx; color: var(--c-blue); }
-.market { margin-top: var(--sp-4); text-align: center; }
-.mtitle { font-size: var(--fs-body); font-weight: 700; }
-.mdesc { margin-top: 8rpx; color: var(--c-muted); font-size: var(--fs-sub); }
-.qr { width: 360rpx; height: 360rpx; margin: var(--sp-4) auto; display: block; background: #fff; }
-.hint { font-size: 24rpx; color: var(--c-hint); margin-bottom: var(--sp-2); }
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.loc-hint {
+  margin-bottom: var(--sp-2);
+}
+.store-list {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.store-row {
+  align-items: flex-start;
+  padding: var(--sp-2) 0;
+}
+.store-main {
+  flex: 1;
+  min-width: 0;
+}
+.name-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dist {
+  font-size: var(--fs-sub);
+  color: var(--c-blue);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.addr {
+  margin-top: var(--sp-1);
+}
+.map-link {
+  padding: 0;
+  min-height: 64rpx;
+  font-size: var(--fs-sub);
+}
+.check {
+  color: var(--c-blue);
+  font-size: var(--fs-headline);
+  font-weight: 700;
+  margin-left: var(--sp-2);
+  line-height: var(--tap-min);
+}
+.market {
+  text-align: center;
+}
+.qr {
+  width: 360rpx;
+  height: 360rpx;
+  margin: var(--sp-4) auto;
+  display: block;
+  background: var(--c-surface);
+  border-radius: var(--r-sm);
+}

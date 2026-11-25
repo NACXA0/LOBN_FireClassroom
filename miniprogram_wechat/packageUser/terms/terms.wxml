@@ -1,0 +1,17 @@
+<scroll-view class="page" scroll-y>
+  <view class="h1">消防教室用户协议</view>
+  <view class="p">欢迎使用消防教室微信小程序。使用本服务即表示您理解并同意本协议。</view>
+  <view class="h2">一、服务内容</view>
+  <view class="p">我们为学员提供教室通行、预约、学习资料与测验等服务。具体功能以小程序内展示为准。</view>
+  <view class="h2">二、账号与登录</view>
+  <view class="p">登录仅通过微信授权完成，我们不会强制采集手机号。您应妥善保管本人微信账号。</view>
+  <view class="h2">三、预约与到场</view>
+  <view class="p">预约成功后请按时到场。取消规则以预约页与门店政策为准。开门与签到仅在有效预约或权益窗口内可用。</view>
+  <view class="h2">四、付费与权益</view>
+  <view class="p">次卡、订阅与课程套餐一经购买，权益发放与使用规则以商品说明为准。退款依门店公示与相关法规处理。</view>
+  <view class="h2">五、行为规范</view>
+  <view class="p">请爱护教室设施，遵守现场秩序与消防安全要求。不得将账号或通行权限转借他人。</view>
+  <view class="h2">六、协议变更</view>
+  <view class="p">我们可能更新本协议，更新后将在小程序内公示。继续使用即视为接受更新后的内容。</view>
+  <view class="p muted">如有疑问，请通过教室页「联系教室」与我们沟通。</view>
+</scroll-view>

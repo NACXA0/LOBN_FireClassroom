@@ -5,11 +5,15 @@ Page({
   data: {
     tip: '一次购买成单。用一次后当天内有效（或按店内小时设置）。',
     sessionTip: '用一次后当天有效',
-    subs: [],
-    packsCourse: [],
+    subsPrimary: [],
+    subsMore: [],
+    packsCoursePrimary: [],
+    packsCourseMore: [],
     packsPrimary: [],
     packsMore: [],
     showMore: false,
+    showMoreSubs: false,
+    showMoreCourse: false,
     selectedKey: '',
     byKey: {},
     busy: false,
@@ -18,10 +22,7 @@ Page({
   },
   _timer: null,
   onShow() {
-    if (!app.globalData.isLogin) {
-      wx.navigateTo({ url: '/packageUser/login/login' })
-      return
-    }
+    // 商品价目可公开浏览；购买时再登录
     bridge.siteFeatures(
       (f) => {
         const h = Number(f.session_valid_hours || 0)
@@ -68,8 +69,10 @@ Page({
           (packs[0] && packs[0].key) ||
           ''
         this.setData({
-          subs,
-          packsCourse,
+          subsPrimary: subs.slice(0, 3),
+          subsMore: subs.slice(3),
+          packsCoursePrimary: packsCourse.slice(0, 3),
+          packsCourseMore: packsCourse.slice(3),
           packsPrimary: packs.slice(0, 3),
           packsMore: packs.slice(3),
           byKey,
@@ -92,38 +95,48 @@ Page({
   toggleMore() {
     this.setData({ showMore: !this.data.showMore })
   },
+  toggleMoreSubs() {
+    this.setData({ showMoreSubs: !this.data.showMoreSubs })
+  },
+  toggleMoreCourse() {
+    this.setData({ showMoreCourse: !this.data.showMoreCourse })
+  },
   onBuy() {
     const item = this.data.byKey[this.data.selectedKey]
     if (!item || this.data.busy) return
-    this.setData({ busy: true, loadingLate: false, formError: '' })
-    if (this._timer) clearTimeout(this._timer)
-    this._timer = setTimeout(() => {
-      if (this.data.busy) this.setData({ loadingLate: true })
-    }, 400)
-    const key = 'shop-' + Date.now() + '-' + Math.random().toString(16).slice(2)
-    bridge.shopOrder(
-      item.id,
-      key,
-      (data) => {
-        if (this._timer) clearTimeout(this._timer)
-        this.setData({ busy: false, loadingLate: false })
-        if (data && data.status === 'paid') {
-          wx.showToast({
-            title: data.simulated ? '模拟成单' : data.message || '已购买',
-            icon: 'none'
+    app.requireLogin((ok) => {
+      if (!ok) return
+      this.setData({ busy: true, loadingLate: false, formError: '' })
+      if (this._timer) clearTimeout(this._timer)
+      this._timer = setTimeout(() => {
+        if (this.data.busy) this.setData({ loadingLate: true })
+      }, 400)
+      const key = 'shop-' + Date.now() + '-' + Math.random().toString(16).slice(2)
+      bridge.shopOrder(
+        item.id,
+        key,
+        (data) => {
+          if (this._timer) clearTimeout(this._timer)
+          this.setData({ busy: false, loadingLate: false })
+          if (data && data.status === 'paid') {
+            wx.showToast({
+              title: data.message || '已购买',
+              icon: 'none'
+            })
+          } else {
+            this.setData({ formError: (data && data.message) || '待支付' })
+          }
+        },
+        (err) => {
+          if (this._timer) clearTimeout(this._timer)
+          this.setData({
+            busy: false,
+            loadingLate: false,
+            formError: (err && err.detail) || '购买失败'
           })
-        } else {
-          this.setData({ formError: (data && data.message) || '待支付' })
         }
-      },
-      (err) => {
-        if (this._timer) clearTimeout(this._timer)
-        this.setData({
-          busy: false,
-          loadingLate: false,
-          formError: (err && err.detail) || '购买失败'
-        })
-      }
-    )
+      )
+    })
   }
 })
+

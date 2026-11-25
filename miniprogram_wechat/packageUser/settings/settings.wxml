@@ -1,0 +1,12 @@
+<view class="page page-pad">
+  <glass-back title="设置" />
+  <view class="sheet">
+    <view class="ui-row" bindtap="goOrders" hover-class="row-press"><text>我的预约</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row" bindtap="goShop" hover-class="row-press"><text>次卡与验券</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row" wx:if="{{showWifi}}" bindtap="goWifi" hover-class="row-press"><text>Wi-Fi</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row" bindtap="goGuide" hover-class="row-press"><text>指引</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row" bindtap="goFace" hover-class="row-press"><text>人脸录入</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row" wx:if="{{showRank}}" bindtap="goRank" hover-class="row-press"><text>学习排行</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row danger" bindtap="logout" hover-class="row-press"><text>退出登录</text></view>
+  </view>
+</view>

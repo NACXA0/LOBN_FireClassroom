@@ -1,206 +1,157 @@
 const bridge = require('../../utils/api')
-const cache = require('../../utils/cache')
 const app = getApp()
-
-const FACE_LABEL = {
-  none: '未录入',
-  pending: '审核中',
-  accepted: '已通过',
-  rejected: '未通过'
-}
-
-function pad(n) {
-  return n < 10 ? '0' + n : '' + n
-}
 
 Page({
   data: {
     isLogin: false,
     nickname: '',
     avatar: '',
-    faceLabel: '',
-    sessionRemaining: 0,
-    subLabel: '未订阅',
-    packLabel: '未开通',
-    showWifi: false,
-    showService: false,
-    showRank: false,
-    showPoints: false,
-    pointsBalance: 0
+    tier: 'locked',
+    answered: 0,
+    unlockAt: 10,
+    passPct: '',
+    bandLow: '',
+    bandHigh: '',
+    basis: '',
+    trendArrow: '',
+    trendArrowLabel: '',
+    todayTask: null,
+    openWrongs: 0,
+    weekMinutes: 0,
+    showWrongs: false,
+    showMinutes: true,
+    showWeekly: false,
+    ctaLabel: '微信登录',
+    netFail: false,
+    nextQuizId: 0
   },
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 })
     }
-    this.loadFeatures()
-    this.refresh()
+    bridge.trackEvent('mine', 'open')
+    this.reload()
   },
-  loadFeatures() {
-    const cached = cache.pubGet('features')
-    if (cached && cached.data) this._applyFeatures(cached.data)
-    bridge.siteFeatures(
-      (f) => {
-        cache.pubSet('features', f, Date.now() + 60 * 1000)
-        this._applyFeatures(f)
-      },
-      () => {}
-    )
+  onPullDownRefresh() {
+    this.reload()
+    setTimeout(() => wx.stopPullDownRefresh(), 400)
   },
-  _applyFeatures(f) {
-    const showPoints = !!f.points_enabled
-    this.setData({
-      showWifi: !!(f.wifi && f.wifi.show),
-      showService: !!(f.service && f.service.show),
-      showRank: !!f.rank_enabled,
-      showPoints
-    })
-    if (showPoints && this.data.isLogin) {
-      bridge.pointsMe(
-        (p) => this.setData({ pointsBalance: (p && p.balance) || 0 }),
-        () => {}
-      )
-    }
-  },
-  refresh() {
-    const logged = !!app.globalData.isLogin
-    this.setData({ isLogin: logged })
+  reload() {
+    const logged = !!(app.globalData.isLogin && app.globalData.accessToken)
+    this.setData({ isLogin: logged, netFail: false })
     if (!logged) {
-      app.ensureSession((ok) => {
-        if (ok && app.globalData.isLogin) this.refresh()
-      })
+      // 延后登录：先展示锁定预览，不静默拉会话
+      this.setData({ ctaLabel: '微信登录' })
       return
     }
-    const uid = (app.globalData.userProfile && app.globalData.userProfile.id) || 0
-    const cached = cache.userGet(uid, 'profile')
-    if (cached && cached.data) {
-      const u = cached.data
-      this.setData({
-        nickname: u.nickname || '微信用户',
-        avatar: u.avatar_url || '',
-        faceLabel: FACE_LABEL[u.face_status] || '未录入'
-      })
-    }
-    bridge.me(
-      (u) => {
-        this.setData({
-          nickname: u.nickname || '微信用户',
-          avatar: u.avatar_url || '',
-          faceLabel: FACE_LABEL[u.face_status] || u.face_status || '未录入'
-        })
-        app.globalData.userProfile = u
-        if (u && u.id) {
-          cache.userSet(u.id, 'profile', {
-            nickname: u.nickname,
-            avatar_url: u.avatar_url,
-            face_status: u.face_status
-          })
-        }
-      },
-      () => {}
+    const u = app.globalData.userProfile || {}
+    this.setData({
+      nickname: u.nickname || '微信用户',
+      avatar: u.avatar_url || ''
+    })
+    bridge.learnDashboard(
+      (d) => this._apply(d),
+      () => this.setData({ netFail: true, ctaLabel: '刷 10 题' })
     )
-    bridge.shopMe(
-      (s) => {
-        let subLabel = '未订阅'
-        if (s.subscription_active && s.subscription_expire_ts) {
-          const d = new Date(s.subscription_expire_ts * 1000)
-          subLabel = '至 ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-        }
-        let packLabel = '未开通'
-        if (s.course_pack_active && s.course_pack_expire_ts) {
-          const d = new Date(s.course_pack_expire_ts * 1000)
-          packLabel = '至 ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-        }
-        this.setData({
-          sessionRemaining: s.session_remaining || 0,
-          subLabel,
-          packLabel
-        })
-      },
-      () => {}
-    )
-    if (this.data.showPoints) {
-      bridge.pointsMe(
-        (p) => this.setData({ pointsBalance: (p && p.balance) || 0 }),
-        () => {}
-      )
+  },
+  _apply(d) {
+    const tier = d.tier || 'locked'
+    let passPct = ''
+    let bandLow = ''
+    let bandHigh = ''
+    if (tier === 'precise' && d.pass_rate != null) {
+      passPct = Math.round(d.pass_rate * 100)
     }
+    if (tier === 'band') {
+      bandLow = Math.round((d.pass_rate_low || 0) * 100)
+      bandHigh = Math.round((d.pass_rate_high || 0) * 100)
+    }
+    const arrow = d.trend_arrow || ''
+    const arrowMap = { up: '↑', down: '↓', flat: '→' }
+    const todayTask = d.today_task || null
+    let ctaLabel = '刷 10 题'
+    if (tier === 'locked') ctaLabel = '刷 10 题'
+    else if (todayTask && todayTask.kind === 'review_wrongs') ctaLabel = '复习错题'
+    else ctaLabel = '继续刷题'
+
+    this.setData({
+      tier,
+      answered: d.answered || 0,
+      unlockAt: d.unlock_at || 10,
+      passPct,
+      bandLow,
+      bandHigh,
+      basis: d.basis || '',
+      trendArrow: arrow,
+      trendArrowLabel: arrowMap[arrow] || '',
+      todayTask,
+      openWrongs: d.open_wrongs || 0,
+      weekMinutes: d.week_minutes || 0,
+      showWrongs: (d.open_wrongs || 0) > 0 || (d.conquered_wrongs || 0) > 0,
+      showMinutes: true,
+      showWeekly: (d.answered || 0) > 0,
+      ctaLabel,
+      nextQuizId: (d.next_quiz && d.next_quiz.id) || 0
+    })
+  },
+  onHeaderTap() {
+    if (!this.data.isLogin) this.goLogin()
   },
   goLogin() {
-    wx.navigateTo({ url: '/packageUser/login/login' })
-  },
-  goFace() {
-    wx.navigateTo({ url: '/packageUser/faceEnroll/faceEnroll' })
-  },
-  goShop() {
-    wx.navigateTo({ url: '/packageShop/shop/shop' })
-  },
-  goLearn() {
-    wx.switchTab({ url: '/pages/learn/learn' })
-  },
-  goOrders() {
-    wx.navigateTo({ url: '/packageUser/orders/orders' })
-  },
-  goRedeem() {
-    wx.navigateTo({ url: '/packageShop/tuangou/tuangou' })
-  },
-  goWifi() {
-    wx.navigateTo({ url: '/packageUser/wifi/wifi' })
-  },
-  goService() {
-    wx.navigateTo({ url: '/packageUser/service/service' })
-  },
-  goGuide() {
-    wx.navigateTo({ url: '/packageUser/guide/guide' })
-  },
-  goRank() {
-    wx.navigateTo({ url: '/packageUser/rank/rank' })
-  },
-  goPoints() {
-    wx.navigateTo({ url: '/packageUser/points/points' })
-  },
-  onChooseAvatar(e) {
-    const url = e.detail && e.detail.avatarUrl
-    if (!url) return
-    this.setData({ avatar: url })
-    bridge.updateProfile(
-      { avatar_url: url },
-      (u) => {
-        this.setData({ avatar: u.avatar_url || url })
-        wx.showToast({ title: '头像已更新' })
-      },
-      (err) => wx.showToast({ title: (err && err.detail) || '保存失败', icon: 'none' })
-    )
-  },
-  onNicknameBlur(e) {
-    const nickname = ((e.detail && e.detail.value) || '').trim()
-    if (!nickname || nickname === this.data.nickname) return
-    bridge.updateProfile(
-      { nickname },
-      (u) => {
-        this.setData({ nickname: u.nickname || nickname })
-        wx.showToast({ title: '昵称已更新' })
-      },
-      (err) => wx.showToast({ title: (err && err.detail) || '保存失败', icon: 'none' })
-    )
-  },
-  logout() {
-    wx.showModal({
-      title: '退出登录',
-      content: '确定退出当前微信登录？',
-      success: (res) => {
-        if (!res.confirm) return
-        app.logoutLocal()
-        this.setData({
-          isLogin: false,
-          nickname: '',
-          avatar: '',
-          sessionRemaining: 0,
-          subLabel: '未订阅',
-          packLabel: '未开通',
-          faceLabel: '',
-          pointsBalance: 0
-        })
-      }
+    app.requireLogin((ok) => {
+      if (ok) this.reload()
     })
+  },
+  goSettings() {
+    wx.navigateTo({ url: '/packageUser/settings/settings' })
+  },
+  onSettingsOrLogin() {
+    if (!this.data.isLogin) {
+      this.goLogin()
+      return
+    }
+    this.goSettings()
+  },
+  goWrongs() {
+    app.requireLogin((ok) => {
+      if (ok) wx.navigateTo({ url: '/packageLearn/wrongs/wrongs' })
+    })
+  },
+  goWeekly() {
+    app.requireLogin((ok) => {
+      if (ok) wx.navigateTo({ url: '/packageLearn/weekly/weekly' })
+    })
+  },
+  goQuizzes() {
+    app.requireLogin((ok) => {
+      if (!ok) return
+      if (this.data.nextQuizId) {
+        wx.navigateTo({ url: '/packageLearn/learnQuiz/learnQuiz?id=' + this.data.nextQuizId })
+        return
+      }
+      bridge.learnQuizzes(
+        (res) => {
+          const items = (res && res.items) || []
+          const first = items.find((q) => !q.locked) || items[0]
+          if (first) wx.navigateTo({ url: '/packageLearn/learnQuiz/learnQuiz?id=' + first.id })
+          else wx.showToast({ title: '暂无测验', icon: 'none' })
+        },
+        () => wx.showToast({ title: '加载失败', icon: 'none' })
+      )
+    })
+  },
+  goFirstMock() {
+    this.goQuizzes()
+  },
+  onPrimary() {
+    if (!this.data.isLogin) {
+      this.goLogin()
+      return
+    }
+    if (this.data.ctaLabel === '复习错题') {
+      this.goWrongs()
+      return
+    }
+    this.goQuizzes()
   }
 })

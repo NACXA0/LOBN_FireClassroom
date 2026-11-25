@@ -1,16 +1,11 @@
-.wrap {
-  padding: var(--sp-4);
+.page {
   min-height: 100vh;
   background: var(--c-bg);
+  padding-top: 120rpx;
 }
 .tip {
   font-size: var(--fs-sub);
   color: var(--c-muted);
   margin-bottom: var(--sp-5);
   line-height: 1.5;
-}
-.msg {
-  margin-top: var(--sp-4);
-  font-size: var(--fs-sub);
-  color: var(--c-muted);
 }

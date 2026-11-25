@@ -1,4 +1,24 @@
-.page { padding: var(--sp-4); min-height: 100vh; background: var(--c-bg); }
-.label { font-size: var(--fs-sub); color: var(--c-muted); margin-top: var(--sp-2); }
-.value { font-size: var(--fs-body); font-weight: 600; min-height: var(--tap-min); display: flex; align-items: center; }
-.hint { margin-top: var(--sp-4); font-size: var(--fs-sub); color: var(--c-hint); }
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-top: 120rpx;
+}
+.label {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin-top: var(--sp-2);
+  margin-bottom: var(--sp-1);
+}
+.value {
+  font-size: var(--fs-headline);
+  font-weight: 600;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  color: var(--c-ink);
+}
+.hint {
+  margin: var(--sp-4) 0;
+  font-size: var(--fs-sub);
+  color: var(--c-hint);
+}

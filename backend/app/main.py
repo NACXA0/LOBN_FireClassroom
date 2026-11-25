@@ -18,6 +18,7 @@ from app.routers import (
     auth,
     booking,
     door_request,
+    events,
     face,
     grants,
     learn,
@@ -84,6 +85,7 @@ app.include_router(shop.router)
 app.include_router(learn.router)
 app.include_router(rank.router)
 app.include_router(print_api.router)
+app.include_router(events.router)
 app.include_router(admin.router)
 
 # 上传文件公开只读

@@ -1,0 +1,16 @@
+<view class="page page-pad">
+  <glass-back title="学习周报" />
+  <view class="sheet">
+    <view class="ui-row"><text>本周时长</text><text class="num">{{minutes}} 分钟</text></view>
+    <view class="ui-row"><text>答题次数</text><text class="num">{{attemptCount}}</text></view>
+    <view class="ui-row">
+      <text>正确率</text>
+      <text class="num" wx:if="{{rateText}}">{{rateText}}</text>
+      <text class="meta" wx:else>样本不够</text>
+    </view>
+    <view class="ui-row" wx:if="{{arrowLabel}}">
+      <text>较上周</text><text class="num">{{arrowLabel}}</text>
+    </view>
+    <view class="ui-row"><text>攻克错题</text><text class="num">{{conquered}}</text></view>
+  </view>
+</view>

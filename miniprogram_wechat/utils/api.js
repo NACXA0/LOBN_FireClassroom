@@ -200,7 +200,9 @@ function updateProfile(payload, success, fail) {
 function mediaUrl(path) {
   if (!path) return ''
   if (/^https?:\/\//i.test(path)) return path
-  const base = (app().globalData.baseUrl || '').replace(/\/$/, '')
+  const g = app().globalData || {}
+  const cdn = (g.mediaPublicBase || '').replace(/\/$/, '')
+  const base = (cdn || g.baseUrl || '').replace(/\/$/, '')
   return path.charAt(0) === '/' ? base + path : base + '/' + path
 }
 
@@ -243,6 +245,67 @@ function learnSubmit(id, answers, success, fail) {
   )
 }
 
+function learnDashboard(success, fail) {
+  http.request('/api/learn/dashboard', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function learnWrongs(success, fail) {
+  http.request('/api/learn/wrongs', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function learnWrongNote(questionId, note, success, fail) {
+  http.request(
+    '/api/learn/wrongs/' + questionId + '/note',
+    '',
+    'POST',
+    { note: note || '' },
+    authHeader(),
+    '保存中',
+    success,
+    fail
+  )
+}
+
+function learnWeekly(success, fail) {
+  http.request('/api/learn/weekly', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function classroomNow(success, fail) {
+  http.request('/api/classroom/now' + storeQs(), '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function classroomCheckIn(bookingId, success, fail) {
+  const sid = storeCtx.getSelectedId()
+  http.request(
+    '/api/classroom/check-in',
+    '',
+    'POST',
+    { booking_id: bookingId || null, store_id: sid || null },
+    authHeader(),
+    '',
+    success,
+    fail
+  )
+}
+
+function trackEvent(tab, event, successFlag, detail) {
+  http.request(
+    '/api/events',
+    '',
+    'POST',
+    {
+      tab: tab || '',
+      event: event || '',
+      success: !!successFlag,
+      detail: detail || ''
+    },
+    authHeader(),
+    '',
+    function () {},
+    function () {}
+  )
+}
+
 module.exports = {
   loginWithWxCode,
   getClassroom,
@@ -276,5 +339,12 @@ module.exports = {
   learnOpenMaterial,
   learnQuizzes,
   learnQuiz,
-  learnSubmit
+  learnSubmit,
+  learnDashboard,
+  learnWrongs,
+  learnWrongNote,
+  learnWeekly,
+  classroomNow,
+  classroomCheckIn,
+  trackEvent
 }

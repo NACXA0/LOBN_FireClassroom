@@ -3,7 +3,7 @@
 
   <view class="body">
     <view wx:if="{{!isLogin}}" class="empty-block">
-      <view class="empty-title">登录后查看预约</view>
+      <view class="empty-title">微信登录后查看预约</view>
       <button class="primary-btn" hover-class="button-click" bindtap="goLogin">微信登录</button>
     </view>
 
@@ -13,7 +13,7 @@
         <button class="primary-btn" hover-class="button-click" bindtap="goBook">去预约</button>
       </view>
 
-      <view class="card order-card" wx:for="{{items}}" wx:key="id">
+      <view class="sheet order-card" wx:for="{{items}}" wx:key="id">
         <view class="timeBox">
           <view class="time">
             <view class="hour">{{item.startHm}}</view>
@@ -53,4 +53,5 @@
       </view>
     </block>
   </view>
+  <login-drawer />
 </view>

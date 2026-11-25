@@ -1,15 +1,21 @@
 .shell-nav {
   position: sticky;
   top: 0;
-  z-index: 3;
-  background: #c9daf0;
+  z-index: var(--z-nav, 3);
+  background: linear-gradient(
+    180deg,
+    var(--c-wash-top) 0%,
+    var(--c-wash-mid) 48%,
+    var(--c-wash-bottom) 100%
+  );
   box-sizing: border-box;
+  box-shadow: 0 1rpx 0 rgba(36, 72, 130, 0.06);
 }
 .shell-title {
   text-align: center;
-  font-size: 34rpx;
+  font-size: var(--fs-title);
   font-weight: 600;
-  color: #1c2434;
+  color: var(--c-ink);
   padding: 0 200rpx;
   overflow: hidden;
   text-overflow: ellipsis;

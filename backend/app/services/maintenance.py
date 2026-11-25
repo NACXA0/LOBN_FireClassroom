@@ -116,6 +116,7 @@ async def run_maintenance_once() -> None:
             life = await booking_lifecycle.advance_booking_statuses(session)
             expired = await booking.expire_pending_confirm(session)
             soon = await outbox.enqueue_class_soon(session)
+            retain = await outbox.enqueue_wrong_and_weekly(session)
             flushed = await outbox.flush_queued(session)
             reminded = await notify.remind_upcoming(session)
         if (
@@ -128,6 +129,7 @@ async def run_maintenance_once() -> None:
             or reminded
             or expired
             or soon
+            or retain
             or flushed
         ):
             logger.info(

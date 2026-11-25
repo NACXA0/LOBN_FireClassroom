@@ -77,7 +77,18 @@ cmd_diagnose() {
   [[ -f "$BACKEND_DIR/pyproject.toml" ]] && echo "[OK] backend/pyproject.toml" || { echo "[FAIL] backend/pyproject.toml"; fail=1; }
   [[ -d "$BACKEND_DIR/app" ]] && echo "[OK] backend/app/" || { echo "[FAIL] backend/app/"; fail=1; }
   [[ -d "$ADMIN_DIR" ]] && echo "[OK] frontend_admin/" || echo "[WARN] 无 frontend_admin/"
-  [[ -d "$ROOT/miniprogram_wechat" ]] && echo "[OK] miniprogram_wechat/" || echo "[WARN] 无小程序目录"
+  if [[ -d "$ROOT/miniprogram_wechat" ]]; then
+    echo "[OK] miniprogram_wechat/"
+    if [[ -f "$ROOT/miniprogram_wechat/config.js" ]]; then
+      echo "[OK] miniprogram_wechat/config.js"
+    elif [[ -f "$ROOT/miniprogram_wechat/config.example.js" ]]; then
+      echo "[WARN] 无 config.js（将从 example 复制）"
+    else
+      echo "[WARN] 无小程序 config.example.js"
+    fi
+  else
+    echo "[WARN] 无小程序目录"
+  fi
   if [[ -f "$ADMIN_DIR/dist/index.html" ]]; then
     echo "[OK] frontend_admin/dist（生产可托管 /admin）"
   else
@@ -110,6 +121,10 @@ cmd_repair() {
   if [[ ! -f "$BACKEND_DIR/config.yaml" ]]; then
     cp "$BACKEND_DIR/config.example.yaml" "$BACKEND_DIR/config.yaml"
     echo "已生成 backend/config.yaml"
+  fi
+  if [[ ! -f "$ROOT/miniprogram_wechat/config.js" && -f "$ROOT/miniprogram_wechat/config.example.js" ]]; then
+    cp "$ROOT/miniprogram_wechat/config.example.js" "$ROOT/miniprogram_wechat/config.js"
+    echo "已生成 miniprogram_wechat/config.js（is_prod 与后端对齐）"
   fi
   if [[ -d "$ADMIN_DIR" ]] && have npm; then
     echo "安装管理前端依赖…"
@@ -347,8 +362,12 @@ cmd_help() {
 启动菜单：
   后台启动 / 前台 API / 开发(Vite+后端) / 编译前端 / 导出生产包 / 杀死进程
 
+开发菜单：
+  数据架构检测 / 修复结构 / 注入示例 / 重建数据库
+
 导出：不编译；打 LOBN_FireClassroom.zip（解压即用）。
-子命令: diagnose | repair | start | start-fg | dev | build-admin | export | stop | status | logs | test | help
+子命令: diagnose | repair | start | start-fg | dev | build-admin | export | stop | status | logs | test
+         db-check | db-fix | db-seed | db-rebuild | help
 EOF
 }
 
@@ -431,6 +450,89 @@ EOF
   done
 }
 
+confirm_many() {
+  # 多次确认危险操作；返回 0=同意
+  local prompt="$1"
+  local times="${2:-3}"
+  local i a
+  if [[ "$YES" -eq 1 ]]; then
+    echo "[--yes] 跳过确认: $prompt"
+    return 0
+  fi
+  for ((i = 1; i <= times; i++)); do
+    read -r -p "确认 $i/$times — $prompt [y/N] " a
+    [[ "$a" =~ ^[Yy]$ ]] || return 1
+  done
+  return 0
+}
+
+cmd_dev_check() {
+  need_uv
+  ensure_dirs
+  (cd "$BACKEND_DIR" && uv run python -m scripts.dev_tools check)
+}
+
+cmd_dev_fix_schema() {
+  need_uv
+  ensure_dirs
+  echo "=== 数据架构修复 ==="
+  echo "将执行 create_all + 列迁移。默认尽量保留已有业务数据。"
+  echo "若结构严重损坏，建议改用「重建数据库」（会清空全部数据）。"
+  if ! confirm_many "确认修复数据结构（可能改表）？" 2; then
+    echo "已取消"
+    return 1
+  fi
+  (cd "$BACKEND_DIR" && uv run python -m scripts.dev_tools fix)
+}
+
+cmd_dev_seed() {
+  need_uv
+  ensure_dirs
+  echo "=== 注入示例数据 ==="
+  echo "将写入示例门店信息、商品、老师/排班、课程与测验（已有记录不重复插入）。"
+  if [[ "$YES" -eq 1 ]] || { read -r -p "二次确认：注入示例数据? [y/N] " a && [[ "$a" =~ ^[Yy]$ ]]; }; then
+    (cd "$BACKEND_DIR" && uv run python -m scripts.dev_tools seed)
+  else
+    echo "已取消"
+  fi
+}
+
+cmd_dev_rebuild() {
+  need_uv
+  ensure_dirs
+  echo "=== 重建数据库 ==="
+  echo "将删除 backend/data/classroom.sqlite3（含 WAL），并重新建库 + 注入示例数据。"
+  echo "全部业务数据将丢失，不可恢复。"
+  if ! confirm_many "确认清空并重建数据库？" 3; then
+    echo "已取消"
+    return 1
+  fi
+  (cd "$BACKEND_DIR" && uv run python -m scripts.dev_tools rebuild)
+}
+
+menu_dev() {
+  while true; do
+    clear_screen
+    cat <<EOF
+消防教室 · 开发
+  1) 数据架构检测（连接 / 表结构 / 内容概况）
+  2) 修复数据结构（保留数据；两次确认）
+  3) 注入示例数据（二次确认）
+  4) 重建数据库（清空全部；三次确认）
+  0) 返回上级
+EOF
+    read -r -p "> " c
+    case "$c" in
+      1) run_action "数据架构检测" cmd_dev_check ;;
+      2) run_action "修复数据结构" cmd_dev_fix_schema ;;
+      3) run_action "注入示例数据" cmd_dev_seed ;;
+      4) run_action "重建数据库" cmd_dev_rebuild ;;
+      0) return 0 ;;
+      *) ;;
+    esac
+  done
+}
+
 menu() {
   while true; do
     clear_screen
@@ -439,6 +541,7 @@ menu() {
   1) 启动
   2) 运维
   3) 环境检测
+  4) 开发
   0) 退出
 EOF
     read -r -p "> " choice
@@ -446,6 +549,7 @@ EOF
       1) menu_start ;;
       2) menu_ops ;;
       3) menu_env ;;
+      4) menu_dev ;;
       0) clear_screen; exit 0 ;;
       *) ;;
     esac
@@ -468,6 +572,10 @@ main() {
     status) cmd_status ;;
     logs) cmd_logs ;;
     test) cmd_test ;;
+    db-check|dev-check) cmd_dev_check ;;
+    db-fix|dev-fix) cmd_dev_fix_schema ;;
+    db-seed|dev-seed) cmd_dev_seed ;;
+    db-rebuild|dev-rebuild) cmd_dev_rebuild ;;
     help|-h|--help) cmd_help ;;
     *) echo "未知: $cmd"; cmd_help; exit 1 ;;
   esac

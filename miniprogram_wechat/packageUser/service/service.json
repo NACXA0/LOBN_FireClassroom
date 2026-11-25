@@ -1,5 +1,6 @@
 {
-  "navigationBarTitleText": "客服",
-  "navigationBarBackgroundColor": "#c9daf0",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "glass-back": "/components/glass-back/index"
+  }
 }

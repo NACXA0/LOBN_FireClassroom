@@ -1,28 +1,29 @@
 .page {
-  padding: 0 var(--sp-4) var(--sp-4);
-  background: var(--c-bg);
   min-height: 100vh;
+  background: var(--c-bg);
+  padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
-.card {
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
-  padding: var(--sp-4);
-}
-.label {
+.form .label {
   margin-top: var(--sp-4);
   color: var(--c-muted);
   font-size: var(--fs-sub);
+  line-height: 1.5;
+}
+.form .label:first-child {
+  margin-top: 0;
 }
 .value {
   font-size: var(--fs-body);
   font-weight: 600;
   margin-top: var(--sp-1);
   color: var(--c-ink);
+  line-height: 1.4;
 }
 .input {
   margin-top: var(--sp-1);
-  border: 1rpx solid #e9edf4;
-  border-radius: 16rpx;
+  background: var(--c-surface-high);
+  border-radius: var(--r-md);
   padding: 0 var(--sp-4);
   min-height: var(--tap-min);
   line-height: var(--tap-min);
@@ -30,25 +31,7 @@
   color: var(--c-ink);
 }
 .tip {
-  margin: var(--sp-4) 0;
-  color: var(--c-muted);
-  font-size: var(--fs-sub);
-  line-height: 1.5;
-}
-.btn {
-  background: var(--c-blue) !important;
-  color: #fff !important;
-  border-radius: 16rpx;
-  height: var(--tap-min);
-  line-height: var(--tap-min);
-  font-size: 30rpx;
-  font-weight: 600;
-  width: 100%;
-}
-.form-error {
-  margin-top: var(--sp-2);
-  color: var(--main-red);
-  font-size: var(--fs-sub);
+  margin-top: var(--sp-4);
 }
 .dur-row {
   display: flex;
@@ -56,29 +39,13 @@
   gap: var(--sp-2);
   margin-top: var(--sp-2);
 }
-.dur {
-  min-height: var(--tap-min);
-  padding: 0 32rpx;
-  display: flex;
-  align-items: center;
-  border-radius: 999rpx;
-  background: #eef3f9;
-  font-size: var(--fs-body);
-  color: var(--c-ink);
-}
-.dur.on {
-  background: var(--c-blue);
-  color: #fff;
-}
 .more {
+  padding: 0;
+  margin-top: var(--sp-1);
+}
+.cta-inline {
   margin-top: var(--sp-2);
-  color: var(--c-blue);
-  font-size: var(--fs-sub);
-  min-height: var(--tap-min);
-  display: flex;
-  align-items: center;
 }
 .buy-link {
   color: var(--c-blue);
-  text-decoration: underline;
 }

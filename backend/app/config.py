@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     # 微信订阅消息模板；空则出站记 skipped，不调微信
     subscribe_tmpl_booking_confirm: str = ""
     subscribe_tmpl_class_soon: str = ""
+    # 公共媒体 ESA/CDN 根（无尾斜杠）；空则客户端回落 API 同源 /uploads
+    media_public_base: str = ""
 
     def data_path(self) -> Path:
         p = Path(self.data_dir)

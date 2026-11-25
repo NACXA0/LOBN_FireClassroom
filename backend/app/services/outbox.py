@@ -18,7 +18,18 @@ def subscribe_tmpl_ids() -> dict[str, str]:
     return {
         "booking_confirm": (settings.subscribe_tmpl_booking_confirm or "").strip(),
         "class_soon": (settings.subscribe_tmpl_class_soon or "").strip(),
+        # 可选：后台配置同名字段后再启用；未配置时入站即 skipped
+        "wrong_remind": (getattr(settings, "subscribe_tmpl_wrong_remind", "") or "").strip(),
+        "weekly_summary": (getattr(settings, "subscribe_tmpl_weekly_summary", "") or "").strip(),
     }
+
+
+_PAGE_BY_TMPL = {
+    "booking_confirm": "pages/index/index",
+    "class_soon": "pages/index/index",
+    "wrong_remind": "pages/user/user",
+    "weekly_summary": "packageLearn/weekly/weekly",
+}
 
 
 def public_subscribe_tmpl_ids() -> list[str]:
@@ -120,6 +131,66 @@ async def enqueue_class_soon(session: AsyncSession) -> int:
     return n
 
 
+async def enqueue_wrong_and_weekly(session: AsyncSession) -> int:
+    """错题 3 天未复习、周日周报：入站（无模板则 skipped）。"""
+    from app.models import QuizAttempt, User
+    from app.services import learn as learn_svc
+
+    n = 0
+    now = time.time()
+    # 周日 18:00–22:00 本地：周报
+    loc = local_dt(now)
+    if loc.weekday() == 6 and 18 <= loc.hour < 22:
+        users = list((await session.exec(select(User))).all())
+        day_key = loc.strftime("%Y%m%d")
+        for u in users:
+            if not u.id:
+                continue
+            row = await enqueue(
+                session,
+                user_id=u.id,
+                template_key="weekly_summary",
+                ref_type="weekly",
+                ref_id=day_key,
+                payload={"title": "本周学习周报", "hint": "打开查看进步"},
+            )
+            if row is not None:
+                n += 1
+
+    # 错题 3 天未复习
+    cutoff = now - 3 * 86400
+    attempts = list(
+        (
+            await session.exec(
+                select(QuizAttempt).where(QuizAttempt.created_at >= now - 30 * 86400)
+            )
+        ).all()
+    )
+    by_user: dict[int, list] = {}
+    for a in attempts:
+        by_user.setdefault(a.user_id, []).append(a)
+    for uid, atts in by_user.items():
+        atts.sort(key=lambda x: x.created_at)
+        _, _, latest = learn_svc._collect_question_stats(atts)  # noqa: SLF001
+        for qid, st in latest.items():
+            if st.get("correct"):
+                continue
+            at = float(st.get("at") or 0)
+            if at and at <= cutoff:
+                row = await enqueue(
+                    session,
+                    user_id=uid,
+                    template_key="wrong_remind",
+                    ref_type="question",
+                    ref_id=str(qid),
+                    payload={"title": "错题待复习", "hint": "打开错题本继续"},
+                )
+                if row is not None:
+                    n += 1
+                break  # 每用户每天最多一条错题提醒（靠 unique + 这里 break）
+    return n
+
+
 async def flush_queued(session: AsyncSession, limit: int = 50) -> int:
     """尝试下发 queued；无 appid/secret/模板则改 skipped。真实微信发送本轮可跳过。"""
     result = await session.exec(
@@ -145,7 +216,7 @@ async def flush_queued(session: AsyncSession, limit: int = 50) -> int:
                 openid=user.openid,
                 template_id=tmpl,
                 data=json.loads(row.payload or "{}"),
-                page="pages/orderList/orderList",
+                page=_PAGE_BY_TMPL.get(row.template_key, "pages/user/user"),
             )
             row.status = "sent" if ok else "skipped"
             if ok:

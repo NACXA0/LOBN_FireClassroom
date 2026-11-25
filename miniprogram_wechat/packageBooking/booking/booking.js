@@ -195,16 +195,19 @@ Page({
    * 订阅必须在点击同步栈里调用，再发预约。
    */
   onSubmit() {
-    if (!app.globalData.isLogin) {
-      wx.navigateTo({ url: '/packageUser/login/login' })
-      return
-    }
     if (this.data.busy) return
     const slots = this.data.slotOptions
     if (!slots.length) {
       this.setData({ formError: '无可选时段' })
       return
     }
+    app.requireLogin((ok) => {
+      if (!ok) return
+      this._submitAfterLogin()
+    })
+  },
+  _submitAfterLogin() {
+    if (this.data.busy) return
     this.setData({ busy: true, formError: '', loadingLate: false })
     if (this._loadTimer) clearTimeout(this._loadTimer)
     this._loadTimer = setTimeout(() => {

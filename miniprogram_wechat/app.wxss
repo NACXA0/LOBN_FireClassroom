@@ -2,7 +2,7 @@
 @import './style/common.wxss';
 
 page {
-  background: #f4f4f4;
+  background: var(--c-bg, #f2f7fc);
 }
 
 .container {

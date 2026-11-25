@@ -1,0 +1,54 @@
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-top: 120rpx;
+}
+.group {
+  margin-bottom: var(--sp-5);
+}
+.day-title {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin: 0 0 var(--sp-2);
+  font-weight: 600;
+}
+.item {
+  margin-bottom: var(--sp-4);
+}
+.stem {
+  font-size: var(--fs-headline);
+  font-weight: 600;
+  color: var(--c-ink);
+  line-height: 1.45;
+}
+.tag {
+  display: inline-flex;
+  margin-top: var(--sp-2);
+}
+.label {
+  margin-top: var(--sp-4);
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+  margin-bottom: var(--sp-1);
+}
+.note {
+  background: var(--c-surface-high);
+  border-radius: var(--r-md);
+  height: var(--tap-min);
+  padding: 0 var(--sp-4);
+  font-size: var(--fs-body);
+  box-sizing: border-box;
+}
+.ph {
+  color: var(--c-hint);
+  font-size: var(--fs-sub);
+}
+.text-link {
+  margin-top: var(--sp-2);
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-callout);
+  font-weight: 600;
+  color: var(--c-blue);
+}

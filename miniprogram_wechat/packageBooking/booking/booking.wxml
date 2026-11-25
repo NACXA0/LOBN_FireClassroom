@@ -1,7 +1,6 @@
-<view class="page">
+<view class="page page-pad">
   <glass-back title="预约" />
-  <view class="card">
-
+  <view class="sheet form">
     <view class="label">教室</view>
     <view class="value">{{roomName}}</view>
 
@@ -10,21 +9,23 @@
       <view
         wx:for="{{durationsPrimary}}"
         wx:key="*this"
-        class="dur {{duration===item?'on':''}}"
+        class="chip-enum {{duration===item?'on':''}}"
         data-m="{{item}}"
         bindtap="onDuration"
+        hover-class="row-press"
       >{{item}}</view>
     </view>
-    <view class="more" wx:if="{{durationsMore.length}}" bindtap="toggleMoreDur">
+    <view class="text-link more" wx:if="{{durationsMore.length}}" bindtap="toggleMoreDur" hover-class="row-press">
       {{showMoreDur ? '收起' : '更多时长'}}
     </view>
     <view class="dur-row" wx:if="{{showMoreDur}}">
       <view
         wx:for="{{durationsMore}}"
         wx:key="*this"
-        class="dur {{duration===item?'on':''}}"
+        class="chip-enum {{duration===item?'on':''}}"
         data-m="{{item}}"
         bindtap="onDuration"
+        hover-class="row-press"
       >{{item}}</view>
     </view>
 
@@ -38,7 +39,10 @@
       <view class="input">{{slotOptions[slotIndex].label || '无可选时段'}}</view>
     </picker>
 
-    <view class="tip">{{tip}}</view>
+    <view class="meta tip">{{tip}}</view>
+  </view>
+
+  <view class="cta-inline">
     <button
       class="primary-btn"
       loading="{{loadingLate}}"
@@ -50,4 +54,5 @@
       {{formError}}<text class="buy-link" wx:if="{{needBuy}}" bindtap="goShop"> 去购买</text>
     </view>
   </view>
+  <login-drawer />
 </view>

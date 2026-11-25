@@ -1,9 +1,17 @@
-<view class="page">
-  <view class="tip">{{tip}}</view>
-  <view class="card">
+<view class="page page-pad">
+  <glass-back title="券码核销" />
+  <view class="meta tip">{{tip}}</view>
+  <view class="sheet">
     <view class="label">券码</view>
-    <input class="input" value="{{code}}" bindinput="onCode" />
+    <input
+      class="input"
+      value="{{code}}"
+      bindinput="onCode"
+      placeholder="例如 TRIAL1"
+      placeholder-class="ph"
+    />
     <button class="primary-btn" hover-class="button-click" bindtap="onRedeem">核销</button>
     <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
   </view>
+  <login-drawer />
 </view>

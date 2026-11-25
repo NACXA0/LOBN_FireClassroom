@@ -1,0 +1,38 @@
+<view class="ld-root {{show ? 'on' : ''}}" catchtouchmove="noop">
+  <view class="ld-mask" bindtap="onClose"></view>
+  <view class="ld-sheet {{show ? 'up' : ''}}">
+    <view class="ld-handle"></view>
+    <view class="ld-head">
+      <view class="ld-cancel" bindtap="onClose" hover-class="ld-close-press">
+        <text class="ld-x">×</text>
+        <text class="ld-cancel-txt">取消</text>
+      </view>
+    </view>
+    <view class="ld-body">
+      <image class="ld-logo" src="/logo.png" mode="aspectFill" />
+      <view class="ld-name">{{appName}}</view>
+
+      <button
+        class="ld-btn {{agreed ? 'ready' : 'dim'}}"
+        hover-class="button-click"
+        loading="{{busyLate}}"
+        disabled="{{busy}}"
+        bindtap="onLogin"
+      >微信登录</button>
+
+      <view class="ld-agree {{shake ? 'shake' : ''}}" bindtap="onToggleAgree">
+        <view class="ld-check {{agreed ? 'on' : ''}}">
+          <text wx:if="{{agreed}}">✓</text>
+        </view>
+        <view class="ld-agree-text">
+          我已阅读并同意
+          <text class="ld-link" catchtap="goTerms">《用户协议》</text>
+          与
+          <text class="ld-link" catchtap="goPrivacy">《隐私政策》</text>
+        </view>
+      </view>
+
+      <view class="form-error" wx:if="{{error}}">{{error}}</view>
+    </view>
+  </view>
+</view>

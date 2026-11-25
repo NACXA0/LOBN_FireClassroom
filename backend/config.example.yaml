@@ -30,3 +30,6 @@ log_retention: "14 days"
 # 微信订阅消息模板 ID（空则跳过下发）
 subscribe_tmpl_booking_confirm: ""
 subscribe_tmpl_class_soon: ""
+# 公共媒体根（ESA / CDN）。空则小程序用 API 同源 + /uploads/...
+# 例: https://media.example.com  → 库内存 /uploads/courses/a.pdf，客户端拼成 ESA 直链
+media_public_base: ""

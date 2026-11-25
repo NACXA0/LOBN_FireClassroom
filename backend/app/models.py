@@ -322,6 +322,30 @@ class QuizAttempt(SQLModel, table=True):
     created_at: float = Field(default_factory=time.time, index=True)
 
 
+class WrongAnnotation(SQLModel, table=True):
+    """错题批注：挂在题目上，不做独立备忘录。"""
+
+    __table_args__ = (UniqueConstraint("user_id", "question_id", name="uq_wrong_note"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    question_id: int = Field(index=True)
+    note: str = ""
+    updated_at: float = Field(default_factory=time.time)
+
+
+class ClientEvent(SQLModel, table=True):
+    """小程序北极星事件：格子 + 事件名 + 是否成交。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(default=0, index=True)
+    tab: str = Field(index=True)  # drill|room|mine
+    event: str = Field(index=True)
+    success: bool = False
+    detail: str = ""
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
 class VisitWindow(SQLModel, table=True):
     """次卡用一次后打开的当次有效窗口。"""
 

@@ -1,0 +1,25 @@
+<view class="page page-pad">
+  <glass-back title="错题本" />
+  <view class="group" wx:for="{{groups}}" wx:key="quiz_id">
+    <view class="day-title">{{item.quiz_title}}</view>
+    <view class="sheet item" wx:for="{{item.items}}" wx:for-item="q" wx:key="question_id">
+      <view class="stem">{{q.stem}}</view>
+      <view class="chip-readonly tag" wx:if="{{q.conquered}}">已攻克</view>
+      <view class="chip-readonly tag open" wx:else>待复习</view>
+      <view class="label">批注</view>
+      <input
+        class="note"
+        placeholder="选填，例如易错点"
+        placeholder-class="ph"
+        value="{{q.note}}"
+        data-id="{{q.question_id}}"
+        bindblur="onNote"
+      />
+      <view class="text-link" data-id="{{q.quiz_id}}" bindtap="goQuiz" hover-class="row-press">再做一次</view>
+    </view>
+  </view>
+  <view class="empty-block" wx:if="{{!groups.length && !loading}}">
+    <view class="empty-title">还没有错题</view>
+    <view class="meta">去做一套测验吧</view>
+  </view>
+</view>

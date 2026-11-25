@@ -1,32 +1,36 @@
-<view class="page">
+<view class="page page-pad">
   <glass-back title="门店" />
-  <view class="loc-hint" wx:if="{{locHint}}">{{locHint}}</view>
-  <view
-    class="card store {{item.current ? 'on' : ''}}"
-    wx:for="{{stores}}"
-    wx:key="id"
-    data-id="{{item.id}}"
-    bindtap="onSelect"
-  >
-    <view class="row">
-      <view class="name">
-        {{item.name}}
-        <text class="cur" wx:if="{{item.current}}">当前</text>
-      </view>
-      <view class="dist" wx:if="{{item.distanceLabel}}">{{item.distanceLabel}}</view>
-    </view>
-    <view class="addr">{{item.address || item.address_short}}</view>
+  <view class="meta loc-hint" wx:if="{{locHint}}">{{locHint}}</view>
+  <view class="sheet store-list">
     <view
-      class="map-hint"
-      wx:if="{{item.has_location}}"
+      class="ui-row store-row"
+      wx:for="{{stores}}"
+      wx:key="id"
       data-id="{{item.id}}"
-      catchtap="onOpenMap"
-    >地图</view>
+      bindtap="onSelect"
+      hover-class="row-press"
+    >
+      <view class="store-main">
+        <view class="name-line">
+          <text class="name">{{item.name}}</text>
+          <text class="dist" wx:if="{{item.distanceLabel}}">{{item.distanceLabel}}</text>
+        </view>
+        <view class="meta addr">{{item.address || item.address_short}}</view>
+        <view
+          class="text-link map-link"
+          wx:if="{{item.has_location}}"
+          data-id="{{item.id}}"
+          catchtap="onOpenMap"
+          hover-class="row-press"
+        >地图</view>
+      </view>
+      <text class="check" wx:if="{{item.current}}">✓</text>
+    </view>
   </view>
 
-  <view class="card market" wx:if="{{qrUrl}}">
-    <view class="mtitle">添加客服</view>
-    <view class="mdesc">扫码或长按识别二维码</view>
+  <view class="sheet market" wx:if="{{qrUrl}}">
+    <view class="sec-title">添加客服</view>
+    <view class="meta">扫码或长按识别二维码</view>
     <image
       class="qr"
       src="{{qrUrl}}"

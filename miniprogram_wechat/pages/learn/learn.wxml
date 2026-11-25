@@ -1,54 +1,126 @@
 <view class="page tab-safe">
-  <shell-nav title="学习" />
+  <shell-nav title="教室" />
   <view class="body">
-    <view class="card teachers" bindtap="goTeachers">
-      <view class="row">
-        <text class="sec-title">教师在场</text>
-        <text class="link">本周排班 ›</text>
-      </view>
-      <scroll-view class="heroes" scroll-x enable-flex wx:if="{{onSite.length}}">
-        <view class="hero" wx:for="{{onSite}}" wx:key="id">
-          <image class="av" src="{{item.avatar_url || '/logo.png'}}" mode="aspectFill" />
-          <view class="hn">{{item.name}}</view>
-          <view class="hs">在场</view>
+    <!-- 现场：仿原版房间列表卡 -->
+    <view class="room-card" wx:if="{{featured}}" bindtap="goTeachers" hover-class="row-press">
+      <view class="room-top">
+        <view class="room-left">
+          <image class="room-img" src="{{featured.avatar_url || '/logo.png'}}" mode="aspectFill" />
+          <view class="flag undo">在场</view>
         </view>
-      </scroll-view>
-      <view class="empty-inline" wx:elif="{{next}}">下一位：{{next.teacher_name}}</view>
-      <view class="empty-inline" wx:else>暂无在场老师，点此查看排班</view>
-    </view>
-
-    <view class="tabs">
-      <view class="tab {{tab==='course'?'on':''}}" data-t="course" bindtap="onTab">教案</view>
-      <view class="tab {{tab==='quiz'?'on':''}}" data-t="quiz" bindtap="onTab">测试</view>
-    </view>
-
-    <block wx:if="{{tab==='course'}}">
-      <view class="card cell" wx:for="{{courses}}" wx:key="id" data-id="{{item.id}}" bindtap="goCourse">
-        <view class="title">{{item.title}}</view>
-        <text class="arrow">›</text>
-      </view>
-      <view class="empty" wx:if="{{!courses.length}}">暂无教案</view>
-    </block>
-
-    <block wx:else>
-      <view
-        class="card cell"
-        wx:for="{{quizzes}}"
-        wx:key="id"
-        data-id="{{item.id}}"
-        data-locked="{{item.locked}}"
-        bindtap="goQuiz"
-      >
-        <view>
-          <view class="title">{{item.title}}</view>
-          <view class="meta">
-            {{item.question_count}} 题
-            <text wx:if="{{item.require_pack}}"> · {{item.locked?'需套餐':'已解锁'}}</text>
+        <view class="room-right">
+          <view class="room-name">{{featured.name}}</view>
+          <view class="tags">
+            <view class="tag">授课中</view>
+            <view class="tag">{{peopleLabel}}</view>
+          </view>
+          <view class="room-foot">
+            <view class="btn-mini" catchtap="goTeachers">本周排班</view>
           </view>
         </view>
-        <text class="arrow">›</text>
       </view>
-      <view class="empty" wx:if="{{!quizzes.length}}">暂无测试</view>
-    </block>
+      <view class="stats" wx:if="{{facilities.length}}">
+        <view class="stat" wx:for="{{facilities}}" wx:key="key">
+          <text class="dot {{item.status}}"></text>
+          {{item.label}} {{item.statusLabel}}
+        </view>
+      </view>
+    </view>
+
+    <scroll-view class="heroes-wrap" scroll-x enable-flex wx:elif="{{onSite.length > 1}}">
+      <view
+        class="room-card hero-card"
+        wx:for="{{onSite}}"
+        wx:key="id"
+        bindtap="goTeachers"
+        hover-class="row-press"
+      >
+        <image class="av" src="{{item.avatar_url || '/logo.png'}}" mode="aspectFill" />
+        <view class="hn">{{item.name}}</view>
+        <view class="hs">在场</view>
+      </view>
+    </scroll-view>
+
+    <view class="room-card" wx:else bindtap="goTeachers" hover-class="row-press">
+      <view class="room-top">
+        <view class="room-left">
+          <view class="room-img placeholder">班</view>
+          <view class="flag doing">预告</view>
+        </view>
+        <view class="room-right">
+          <view class="room-name" wx:if="{{nextLabel}}">{{nextLabel}}</view>
+          <view class="room-name muted" wx:else>暂无在场老师</view>
+          <view class="tags">
+            <view class="tag">查看排班</view>
+            <view class="tag">{{peopleLabel}}</view>
+          </view>
+          <view class="room-foot">
+            <view class="btn-mini">本周排班</view>
+          </view>
+        </view>
+      </view>
+      <view class="stats" wx:if="{{facilities.length}}">
+        <view class="stat" wx:for="{{facilities}}" wx:key="key">
+          <text class="dot {{item.status}}"></text>
+          {{item.label}} {{item.statusLabel}}
+        </view>
+      </view>
+    </view>
+
+    <!-- 成交卡 -->
+    <view class="room-card deal">
+      <block wx:if="{{booking}}">
+        <view class="deal-head">
+          <view>
+            <view class="eyebrow">本场预约</view>
+            <view class="room-name">{{bookingTime}}</view>
+          </view>
+          <view class="badge ok" wx:if="{{booking.checked_in}}">已签到</view>
+          <view class="badge warn" wx:elif="{{canCheckIn}}">待签到</view>
+        </view>
+      </block>
+
+      <view class="price-row" wx:if="{{priceFen != null}}">
+        <text class="price color-attention">¥{{priceYuan}}</text>
+        <text class="strike" wx:if="{{listYuan}}">¥{{listYuan}}</text>
+        <text class="price-unit" wx:if="{{priceTitle}}">{{priceTitle}}</text>
+      </view>
+
+      <view class="impulse" wx:if="{{impulse}}">
+        <view class="impulse-kicker">限时</view>
+        <view class="room-name">{{impulse.title}}</view>
+        <view class="meta" wx:if="{{promoPeople}}">此刻 {{promoPeople}} 人在场</view>
+      </view>
+
+      <view class="deal-actions">
+        <view
+          class="deal-link"
+          wx:if="{{!impulse && !canCheckIn}}"
+          bindtap="goShop"
+          hover-class="row-press"
+        >订阅与次卡 ›</view>
+        <view
+          class="deal-link"
+          wx:if="{{helpPhone}}"
+          bindtap="onHelp"
+          hover-class="row-press"
+        >联系教室 ›</view>
+      </view>
+    </view>
+
+    <view class="form-error pad-x" wx:if="{{error}}">{{error}}</view>
+    <view class="net-fail pad-x" wx:if="{{netFail}}" bindtap="reload">网络不太顺畅，点击刷新</view>
   </view>
+
+  <view class="cta-dock" wx:if="{{ctaLabel}}">
+    <button
+      class="primary-btn"
+      hover-class="button-click"
+      loading="{{busyLate}}"
+      disabled="{{busy}}"
+      bindtap="onPrimary"
+    >{{ctaLabel}}</button>
+  </view>
+
+  <login-drawer />
 </view>

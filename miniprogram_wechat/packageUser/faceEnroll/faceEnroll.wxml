@@ -1,5 +1,8 @@
-<view class="wrap">
-  <view class="tip">只用于门禁，云端不长期保存</view>
-  <button class="primary-btn" hover-class="button-click" bindtap="takePhoto">拍照上传</button>
-  <view class="msg">{{message}}</view>
+<view class="page page-pad">
+  <glass-back title="人脸录入" />
+  <view class="sheet">
+    <view class="tip">只用于门禁，云端不长期保存</view>
+    <button class="primary-btn" hover-class="button-click" bindtap="takePhoto">拍照上传</button>
+    <view class="form-error" wx:if="{{message}}">{{message}}</view>
+  </view>
 </view>

@@ -5,7 +5,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
 from app.models import User
-from app.schemas import QuizSubmitBody
+from app.schemas import QuizSubmitBody, WrongNoteBody
 from app.security.jwt_auth import current_user, current_user_optional
 from app.services import learn as learn_svc
 
@@ -61,3 +61,37 @@ async def submit_quiz(
     user: User = Depends(current_user),
 ):
     return await learn_svc.submit_quiz(session, quiz_id, user.id or 0, body.answers)
+
+
+@router.get("/dashboard")
+async def learn_dashboard(
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
+):
+    return await learn_svc.user_dashboard(session, user.id or 0)
+
+
+@router.get("/wrongs")
+async def learn_wrongs(
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
+):
+    return await learn_svc.list_wrongs(session, user.id or 0)
+
+
+@router.post("/wrongs/{question_id}/note")
+async def learn_wrong_note(
+    question_id: int,
+    body: WrongNoteBody,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
+):
+    return await learn_svc.save_wrong_note(session, user.id or 0, question_id, body.note)
+
+
+@router.get("/weekly")
+async def learn_weekly(
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
+):
+    return await learn_svc.weekly_report(session, user.id or 0)

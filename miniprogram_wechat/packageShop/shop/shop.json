@@ -1,5 +1,7 @@
 {
-  "navigationBarTitleText": "订阅与次卡",
-  "navigationBarBackgroundColor": "#c9daf0",
-  "usingComponents": {}
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "glass-back": "/components/glass-back/index",
+    "login-drawer": "/components/login-drawer/index"
+  }
 }

@@ -2,6 +2,7 @@
   "navigationStyle": "custom",
   "enablePullDownRefresh": true,
   "usingComponents": {
-    "shell-nav": "/components/shell-nav/index"
+    "shell-nav": "/components/shell-nav/index",
+    "login-drawer": "/components/login-drawer/index"
   }
 }

@@ -1,0 +1,29 @@
+.page {
+  height: 100vh;
+  box-sizing: border-box;
+  padding: var(--sp-4);
+  background: var(--c-bg);
+}
+.h1 {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  margin-bottom: var(--sp-4);
+  color: var(--c-ink);
+}
+.h2 {
+  margin-top: var(--sp-5);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  color: var(--c-ink);
+}
+.p {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-body);
+  color: var(--c-ink);
+  line-height: 1.5;
+}
+.muted {
+  color: var(--c-muted);
+  font-size: var(--fs-sub);
+  margin-bottom: var(--sp-6);
+}

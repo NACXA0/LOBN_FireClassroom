@@ -35,28 +35,27 @@ Page({
       })
       return
     }
-    if (!app.globalData.isLogin) {
-      wx.navigateTo({ url: '/packageUser/login/login' })
-      return
-    }
-    bridge.learnOpenMaterial(
-      id,
-      (m) => this._open(m),
-      (err) => {
-        const detail = (err && err.detail) || '无法打开'
-        if (String(detail).indexOf('套餐') >= 0) {
-          wx.showModal({
-            title: detail,
-            confirmText: '去购买',
-            success: (res) => {
-              if (res.confirm) wx.navigateTo({ url: '/packageShop/shop/shop' })
-            }
-          })
-        } else {
-          wx.showToast({ title: detail, icon: 'none' })
+    app.requireLogin((ok) => {
+      if (!ok) return
+      bridge.learnOpenMaterial(
+        id,
+        (m) => this._open(m),
+        (err) => {
+          const detail = (err && err.detail) || '无法打开'
+          if (String(detail).indexOf('套餐') >= 0) {
+            wx.showModal({
+              title: detail,
+              confirmText: '去购买',
+              success: (res) => {
+                if (res.confirm) wx.navigateTo({ url: '/packageShop/shop/shop' })
+              }
+            })
+          } else {
+            wx.showToast({ title: detail, icon: 'none' })
+          }
         }
-      }
-    )
+      )
+    })
   },
   _open(m) {
     if (m.kind === 'images') {

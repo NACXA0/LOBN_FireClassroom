@@ -37,7 +37,12 @@ function request(url, urltype, method, data, token, message, successBack, failBa
           app.globalData.isLogin = false
           app.globalData.accessToken = ''
         }
-        wx.navigateTo({ url: '/packageUser/login/login' })
+        try {
+          const loginGate = require('./login_gate')
+          loginGate.open()
+        } catch (e) {
+          wx.navigateTo({ url: '/packageUser/login/login' })
+        }
         failBack(res.data || { detail: '未登录' })
       } else {
         failBack(res.data || { detail: '请求失败' })

@@ -1,6 +1,6 @@
-<view class="page">
+<view class="page page-pad">
   <glass-back title="指引" />
-  <view class="card section" wx:for="{{sections}}" wx:key="title">
+  <view class="sheet section" wx:for="{{sections}}" wx:key="title">
     <view class="title">{{item.title}}</view>
     <view class="body" wx:if="{{item.body}}">{{item.body}}</view>
     <image
@@ -19,6 +19,7 @@
       data-name="{{item.locationName}}"
       data-addr="{{item.body}}"
       bindtap="onOpenLoc"
+      hover-class="row-press"
     >用地图查看</view>
   </view>
 </view>

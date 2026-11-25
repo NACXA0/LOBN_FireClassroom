@@ -1,0 +1,14 @@
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-top: 120rpx;
+}
+.num {
+  font-size: var(--fs-large-title);
+  font-weight: 700;
+  color: var(--c-ink);
+}
+.meta {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+}

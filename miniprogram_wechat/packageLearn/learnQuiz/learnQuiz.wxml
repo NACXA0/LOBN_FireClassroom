@@ -1,11 +1,11 @@
-<view class="page">
-  <glass-back title="{{title || '测试'}}" />
+<view class="page page-pad">
+  <glass-back title="{{title || '测验'}}" />
   <block wx:if="{{!done}}">
-    <view class="card q" wx:for="{{questions}}" wx:key="id">
+    <view class="sheet q" wx:for="{{questions}}" wx:key="id">
       <view class="stem">{{index + 1}}. {{item.stem}}</view>
       <view class="kind">{{item.kindLabel}}</view>
       <view
-        class="opt {{item.pickedMap[oi] ? 'on' : ''}}"
+        class="chip-enum opt {{item.pickedMap[oi] ? 'on' : ''}}"
         wx:for="{{item.options}}"
         wx:for-item="opt"
         wx:for-index="oi"
@@ -14,12 +14,15 @@
         data-oi="{{oi}}"
         data-multi="{{item.multi}}"
         bindtap="onPick"
+        hover-class="row-press"
       >{{opt}}</view>
     </view>
-    <button class="primary-btn" hover-class="button-click" bindtap="onSubmit" disabled="{{busy}}">交卷</button>
-    <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
+    <view class="cta-inline">
+      <button class="primary-btn" hover-class="button-click" bindtap="onSubmit" disabled="{{busy}}" loading="{{busy}}">提交</button>
+      <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
+    </view>
   </block>
-  <view class="card result" wx:else>
+  <view class="sheet result" wx:else>
     <view class="score">得分 {{score}} / {{total}}</view>
     <button class="primary-btn" hover-class="button-click" bindtap="onBack">返回</button>
   </view>

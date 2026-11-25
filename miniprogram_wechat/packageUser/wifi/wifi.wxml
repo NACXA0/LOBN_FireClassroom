@@ -1,9 +1,11 @@
-<view class="page">
-  <view class="card">
+<view class="page page-pad">
+  <glass-back title="Wi-Fi" />
+  <view class="sheet">
     <view class="label">名称</view>
-    <view class="value" bindtap="copySsid">{{ssid}}</view>
+    <view class="value" bindtap="copySsid" hover-class="row-press">{{ssid}}</view>
     <view class="label">密码</view>
-    <view class="value" bindtap="copyPwd">{{password}}</view>
+    <view class="value" bindtap="copyPwd" hover-class="row-press">{{password}}</view>
+    <view class="hint">点名称或密码可复制</view>
     <button
       wx:if="{{connectEnabled}}"
       class="primary-btn"
@@ -11,6 +13,5 @@
       bindtap="onConnect"
     >连接 Wi-Fi</button>
     <view class="form-error" wx:if="{{error}}">{{error}}</view>
-    <view class="hint">点名称或密码可复制</view>
   </view>
 </view>

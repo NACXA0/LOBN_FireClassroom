@@ -6,9 +6,12 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 import time
 
 from app.db import get_session
-from app.schemas import RoomOut
+from app.models import User
+from app.schemas import ClassroomCheckInBody, RoomOut
+from app.security.jwt_auth import current_user, current_user_optional
 from app.services import date_overrides, site_settings
 from app.services import stores as stores_svc
+from app.services import classroom_now as classroom_now_svc
 from app.services.classroom import list_enabled_rooms, room_public_dict
 from app.services.date_overrides import day_str
 from app.services.outbox import public_subscribe_tmpl_ids, subscribe_tmpl_ids
@@ -24,6 +27,32 @@ async def primary_classroom(
 ):
     """当前门店教室：含大门/里门状态。"""
     return await stores_svc.door_payload(session, store_id)
+
+
+@router.get("/api/classroom/now")
+async def classroom_now(
+    store_id: int | None = Query(default=None),
+    session: AsyncSession = Depends(get_session),
+    user: User | None = Depends(current_user_optional),
+):
+    """教室页聚合：现场、本场、价格、唯一冲动卡。"""
+    return await classroom_now_svc.classroom_now(
+        session, user_id=user.id if user else None, store_id=store_id
+    )
+
+
+@router.post("/api/classroom/check-in")
+async def classroom_check_in(
+    body: ClassroomCheckInBody,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(current_user),
+):
+    return await classroom_now_svc.check_in(
+        session,
+        user_id=user.id or 0,
+        booking_id=body.booking_id,
+        store_id=body.store_id,
+    )
 
 
 @router.get("/api/booking-policy")

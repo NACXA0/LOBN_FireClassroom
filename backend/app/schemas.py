@@ -401,3 +401,19 @@ class EntitlementGrantBody(BaseModel):
 
 class QuizSubmitBody(BaseModel):
     answers: dict[str, list[int]]  # question_id -> selected option indexes
+
+
+class WrongNoteBody(BaseModel):
+    note: str = Field(default="", max_length=500)
+
+
+class ClassroomCheckInBody(BaseModel):
+    booking_id: int | None = None
+    store_id: int | None = None
+
+
+class ClientEventBody(BaseModel):
+    tab: str  # drill|room|mine
+    event: str
+    success: bool = False
+    detail: str = Field(default="", max_length=512)

@@ -1,11 +1,27 @@
-.page { padding: var(--sp-4); min-height: 100vh; background: var(--c-bg); }
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--tap-min);
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-top: 120rpx;
 }
-.lab { font-size: var(--fs-sub); color: var(--c-muted); }
-.rec { color: var(--c-blue); }
-.phone { font-size: var(--fs-body); font-weight: 600; margin-top: 4rpx; }
-.action { color: var(--c-blue); font-size: var(--fs-body); }
+.cell-main {
+  flex: 1;
+  min-width: 0;
+}
+.lab {
+  font-size: var(--fs-sub);
+  color: var(--c-muted);
+}
+.rec {
+  color: var(--c-blue);
+}
+.phone {
+  font-size: var(--fs-headline);
+  font-weight: 600;
+  margin-top: var(--sp-1);
+  color: var(--c-ink);
+}
+.action {
+  color: var(--c-blue);
+  font-size: var(--fs-callout);
+  font-weight: 600;
+}

@@ -32,10 +32,6 @@ Page({
       () => {}
     )
     if (!app.globalData.isLogin) {
-      app.ensureSession((ok) => {
-        this.setData({ isLogin: !!app.globalData.isLogin })
-        if (ok && app.globalData.isLogin) this.load()
-      })
       return
     }
     bridge.getBookingPolicy(
@@ -49,7 +45,12 @@ Page({
     setTimeout(() => wx.stopPullDownRefresh(), 500)
   },
   goLogin() {
-    wx.navigateTo({ url: '/packageUser/login/login' })
+    app.requireLogin((ok) => {
+      if (ok) {
+        this.setData({ isLogin: true })
+        this.load()
+      }
+    })
   },
   goBook() {
     wx.navigateTo({ url: '/packageBooking/booking/booking' })
@@ -93,7 +94,7 @@ Page({
     wx.showModal({
       title: '取消预约',
       content: '确定取消这场预约？未开门的次卡次数将退回。',
-      confirmText: '取消这场预约',
+      confirmText: '取消预约',
       confirmColor: '#c94a4a',
       success: (res) => {
         if (!res.confirm) return

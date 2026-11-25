@@ -1,11 +1,15 @@
 // app.js — 消防教室（微信登录；主包服务开大门）
 const bridge = require('./utils/api')
 const cache = require('./utils/cache')
+const appConfig = require('./utils/config').load()
 
 App({
   globalData: {
-    baseUrl: 'https://fireclassroom.aleedu.com',
-    appName: '消防教室',
+    baseUrl: appConfig.baseUrl,
+    appName: appConfig.appName,
+    isProd: appConfig.isProd,
+    is_prod: appConfig.isProd,
+    mediaPublicBase: appConfig.mediaPublicBase,
     sysinfo: {},
     systemInfo: '',
     Version: '2.2.0',
@@ -23,8 +27,16 @@ App({
       this.globalData.sysinfo = wx.getSystemInfoSync()
     } catch (e) {}
 
-    const override = wx.getStorageSync('baseUrl')
-    if (override) this.globalData.baseUrl = override
+    // 配置已在 load() 中按 is_prod 处理 baseUrl / override
+    this.globalData.baseUrl = appConfig.baseUrl
+    this.globalData.isProd = appConfig.isProd
+    this.globalData.is_prod = appConfig.isProd
+    this.globalData.appName = appConfig.appName
+    this.globalData.mediaPublicBase = appConfig.mediaPublicBase
+
+    if (!appConfig.isProd) {
+      console.info('[配置] 开发模式 is_prod=false →', appConfig.baseUrl)
+    }
 
     const access = wx.getStorageSync('accessToken')
     const refresh = wx.getStorageSync('refreshToken')
@@ -32,9 +44,9 @@ App({
       this.globalData.accessToken = access
       this.globalData.refreshToken = refresh || ''
       this.globalData.isLogin = true
+      // 已有本地会话才静默续期；新用户不自动登录，等用户勾选协议
+      this.ensureSession()
     }
-
-    this.ensureSession()
 
     const updateManager = wx.getUpdateManager()
     updateManager.onUpdateReady(function () {
@@ -59,28 +71,31 @@ App({
     })
   },
   ensureSession(cb) {
-    if (this.globalData.isLogin && this.globalData.accessToken) {
-      bridge.me(
-        (u) => {
-          this.globalData.userProfile = u
-          if (u && u.id) {
-            cache.userSet(u.id, 'profile', {
-              nickname: u.nickname,
-              avatar_url: u.avatar_url,
-              face_status: u.face_status
-            })
-          }
-          cb && cb(true)
-        },
-        () => {
-          this._silentLogin(cb)
-        }
-      )
+    // 无本地 token 不静默登录（需用户勾选协议后走 requireLogin）
+    if (!this.globalData.accessToken) {
+      cb && cb(false)
       return
     }
-    this._silentLogin(cb)
+    bridge.me(
+      (u) => {
+        this.globalData.isLogin = true
+        this.globalData.userProfile = u
+        if (u && u.id) {
+          cache.userSet(u.id, 'profile', {
+            nickname: u.nickname,
+            avatar_url: u.avatar_url,
+            face_status: u.face_status
+          })
+        }
+        cb && cb(true)
+      },
+      () => {
+        this._silentRenew(cb)
+      }
+    )
   },
-  _silentLogin(cb) {
+  _silentRenew(cb) {
+    // 仅续期已有会话，不用于新用户首次登录
     bridge.loginWithWxCode(
       () => {
         bridge.me(
@@ -91,22 +106,30 @@ App({
           () => cb && cb(true)
         )
       },
-      () => cb && cb(false)
+      () => {
+        this.logoutLocal()
+        cb && cb(false)
+      }
     )
   },
   requireLogin(done) {
-    if (this.globalData.isLogin) {
+    const loginGate = require('./utils/login_gate')
+    if (this.globalData.isLogin && this.globalData.accessToken) {
       done && done(true)
       return
     }
-    this.ensureSession((ok) => {
-      if (ok && this.globalData.isLogin) {
-        done && done(true)
-        return
-      }
-      wx.navigateTo({ url: '/packageUser/login/login' })
-      done && done(false)
-    })
+    // 有本地 token 时先试续期；否则直接打开登录抽屉（需勾选协议）
+    if (this.globalData.accessToken) {
+      this.ensureSession((ok) => {
+        if (ok && this.globalData.isLogin) {
+          done && done(true)
+          return
+        }
+        loginGate.open(done)
+      })
+      return
+    }
+    loginGate.open(done)
   },
   logoutLocal() {
     this.globalData.accessToken = ''
