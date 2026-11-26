@@ -119,6 +119,67 @@ async def run_maintenance_once() -> None:
             retain = await outbox.enqueue_wrong_and_weekly(session)
             flushed = await outbox.flush_queued(session)
             reminded = await notify.remind_upcoming(session)
+            from app.services import marketing as marketing_svc
+
+            calendar_n = await marketing_svc.grant_calendar_coupons(session)
+            from app.services import refunds as refund_svc
+            from app.services.payments import get_payment_port
+            from app.models import ProductOrder, PaymentAttempt
+            from app.config import settings
+            import time as _time
+            from sqlmodel import select as _select, col as _col
+
+            refund_n = await refund_svc.reconcile_refunds(session)
+            # 未付超时关单
+            closed_n = 0
+            ttl = max(60, int(settings.pay_order_ttl_sec or 1800))
+            cutoff = _time.time() - ttl
+            from sqlalchemy import or_ as _or
+
+            pending = list(
+                (
+                    await session.exec(
+                        _select(ProductOrder).where(
+                            ProductOrder.status == "pending_pay",
+                            _or(
+                                ProductOrder.pay_status == "unpaid",
+                                ProductOrder.pay_status == "paying",
+                            ),
+                            ProductOrder.created_at < cutoff,
+                        )
+                    )
+                ).all()
+            )
+            port = get_payment_port()
+            for order in pending:
+                if order.wx_out_trade_no:
+                    try:
+                        await port.close_order(out_trade_no=order.wx_out_trade_no)
+                    except Exception:
+                        pass
+                order.status = "cancelled"
+                order.pay_status = "closed"
+                order.closed_at = _time.time()
+                closed_n += 1
+            # 已支付未发权益补偿
+            grant_n = 0
+            paid_missing = list(
+                (
+                    await session.exec(
+                        _select(ProductOrder).where(
+                            ProductOrder.pay_status == "paid",
+                            ProductOrder.entitlement_granted == False,  # noqa: E712
+                        )
+                    )
+                ).all()
+            )
+            from app.services import shop as shop_svc
+
+            for order in paid_missing:
+                await shop_svc.mark_order_paid(session, order)
+                grant_n += 1
+            if closed_n or grant_n or refund_n:
+                await session.commit()
         if (
             a
             or b
@@ -131,9 +192,10 @@ async def run_maintenance_once() -> None:
             or soon
             or retain
             or flushed
+            or calendar_n
         ):
             logger.info(
-                "维护完成 face={} tokens={} orphans={} events={} life={} remind={} expire_pc={} soon={} flush={}",
+                "维护完成 face={} tokens={} orphans={} events={} life={} remind={} expire_pc={} soon={} flush={} calendar={}",
                 a,
                 b,
                 c,
@@ -143,15 +205,22 @@ async def run_maintenance_once() -> None:
                 expired,
                 soon,
                 flushed,
+                calendar_n,
             )
     except Exception:
         logger.exception("维护任务失败")
 
 
 async def maintenance_loop(stop: asyncio.Event) -> None:
+    from app.services.ttl_cache import cache
+
     interval = max(60, settings.maintenance_interval_sec)
     while not stop.is_set():
-        await run_maintenance_once()
+        if cache.get("ops:maintenance_requested"):
+            cache.delete("ops:maintenance_requested")
+            await run_maintenance_once()
+        else:
+            await run_maintenance_once()
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
         except TimeoutError:

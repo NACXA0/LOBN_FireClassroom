@@ -3,10 +3,20 @@
   <view class="brand-head">
     <view class="brand-title">我的</view>
     <view class="user-row" bindtap="onHeaderTap" hover-class="row-press">
-      <image class="avatar" src="{{avatar || '/logo.png'}}" mode="aspectFill" />
+      <view class="name-badge">{{isLogin ? ((nickname || '微').slice(0, 1)) : '登'}}</view>
       <view class="u-info">
-        <view class="u-name">{{isLogin ? (nickname || '微信用户') : '点击登录'}}</view>
-        <view class="u-sub">{{isLogin ? '学习指挥台' : '登录后同步进度'}}</view>
+        <view class="u-name" wx:if="{{!needNickname}}">{{isLogin ? (nickname || '微信用户') : '点击登录'}}</view>
+        <input
+          wx:if="{{isLogin && needNickname}}"
+          class="u-name-input"
+          type="nickname"
+          placeholder="点此获取微信昵称"
+          value="{{nicknameDraft}}"
+          bindblur="onNicknameBlur"
+          bindconfirm="onNicknameBlur"
+        />
+        <view wx:if="{{isLogin && inviteCode}}" class="u-invite" bindtap="copyInvite">邀请码 {{inviteCode}}</view>
+        <view class="u-sub">{{isLogin ? (needNickname ? '请设置微信昵称作为用户名' : '学习指挥台') : '登录后同步进度'}}</view>
       </view>
       <view class="gear" wx:if="{{isLogin}}" catchtap="goSettings" hover-class="gear-press">⚙</view>
     </view>

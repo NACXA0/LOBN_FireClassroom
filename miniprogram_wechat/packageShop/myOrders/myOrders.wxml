@@ -1,0 +1,14 @@
+<view class="page">
+  <view wx:if="{{!isLogin}}" class="empty" bindtap="goLogin">登录后查看商品订单</view>
+  <block wx:else>
+    <view wx:if="{{!items.length}}" class="empty">暂无商品订单</view>
+    <view wx:for="{{items}}" wx:key="id" class="card">
+      <view class="row">
+        <text class="title">{{item.product_title}}</text>
+        <text class="status">{{item.payText}}</text>
+      </view>
+      <view class="meta">¥{{item.amountYuan}} · #{{item.id}}</view>
+      <button wx:if="{{item.canRefund}}" size="mini" data-id="{{item.id}}" bindtap="onRefund">申请退款</button>
+    </view>
+  </block>
+</view>

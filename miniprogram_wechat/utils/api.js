@@ -150,6 +150,57 @@ function shopOrder(productId, key, success, fail) {
   )
 }
 
+function shopPay(orderId, success, fail) {
+  http.request('/api/shop/orders/' + orderId + '/pay', '', 'POST', {}, authHeader(), '', success, fail)
+}
+
+function listShopOrders(success, fail) {
+  http.request('/api/shop/orders', '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function applyShopRefund(orderId, reason, success, fail) {
+  http.request(
+    '/api/shop/orders/' + orderId + '/refund',
+    '',
+    'POST',
+    { reason: reason || '' },
+    authHeader(),
+    '提交中',
+    success,
+    fail
+  )
+}
+
+function claimCampaign(code, success, fail) {
+  http.request(
+    '/api/marketing/campaigns/claim',
+    '',
+    'POST',
+    { code: code },
+    authHeader(),
+    '领取中',
+    success,
+    fail
+  )
+}
+
+function requestPaymentParams(payParams, success, fail) {
+  const p = payParams || {}
+  if (p.simulated || p.paySign === 'SIMULATE') {
+    success && success({ simulated: true })
+    return
+  }
+  wx.requestPayment({
+    timeStamp: p.timeStamp,
+    nonceStr: p.nonceStr,
+    package: p.package,
+    signType: p.signType || 'RSA',
+    paySign: p.paySign,
+    success,
+    fail
+  })
+}
+
 function shopMe(success, fail) {
   http.request('/api/shop/me', '', 'GET', {}, authHeader(), '', success, fail)
 }
@@ -167,7 +218,8 @@ function printJob(bookingId, success, fail) {
 }
 
 function redeemVoucher(code, success, fail) {
-  http.request('/api/marketing/vouchers/redeem', '', 'POST', { code: code }, authHeader(), '核销中', success, fail)
+  // 自建券已下线 → 活动券码领取
+  claimCampaign(code, success, fail)
 }
 
 function enrollFace(filePath, success, fail) {
@@ -187,6 +239,42 @@ function enrollFace(filePath, success, fail) {
     },
     fail
   })
+}
+
+function faceSessionStart(success, fail) {
+  http.request('/api/face/session/start', '', 'POST', {}, authHeader(), '开始采集', success, fail)
+}
+
+function faceSessionFrame(sessionId, filePath, success, fail) {
+  wx.uploadFile({
+    url: app().globalData.baseUrl + '/api/face/session/' + sessionId + '/frame',
+    filePath: filePath,
+    name: 'file',
+    header: { Authorization: 'Bearer ' + authHeader() },
+    success(res) {
+      try {
+        const data = JSON.parse(res.data)
+        if (res.statusCode === 200) success(data)
+        else fail(data)
+      } catch (e) {
+        fail({ detail: '响应解析失败' })
+      }
+    },
+    fail
+  })
+}
+
+function faceSessionCancel(sessionId, success, fail) {
+  http.request(
+    '/api/face/session/' + sessionId + '/cancel',
+    '',
+    'POST',
+    {},
+    authHeader(),
+    '',
+    success || function () {},
+    fail || function () {}
+  )
 }
 
 function me(success, fail) {
@@ -322,12 +410,20 @@ module.exports = {
   siteFeatures,
   listProducts,
   shopOrder,
+  shopPay,
+  listShopOrders,
+  applyShopRefund,
+  claimCampaign,
+  requestPaymentParams,
   shopMe,
   rankList,
   pointsMe,
   printJob,
   redeemVoucher,
   enrollFace,
+  faceSessionStart,
+  faceSessionFrame,
+  faceSessionCancel,
   me,
   updateProfile,
   teacherBoard,

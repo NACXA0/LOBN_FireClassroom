@@ -60,11 +60,34 @@ _SITE_EXTRA_COLS = {
     "service_qr_url": "TEXT NOT NULL DEFAULT ''",
     "guide_body": "TEXT NOT NULL DEFAULT '[]'",
     "features_version": "INTEGER NOT NULL DEFAULT 1",
+    "refund_auto_enabled": "INTEGER NOT NULL DEFAULT 1",
+    "refund_fee_percent": "REAL NOT NULL DEFAULT 0",
 }
 
 _PRODUCT_EXTRA_COLS = {
     "course_ids": "TEXT NOT NULL DEFAULT '[]'",
     "store_ids": "TEXT NOT NULL DEFAULT '[]'",
+    "is_demo": "INTEGER NOT NULL DEFAULT 0",
+}
+
+_PRODUCT_ORDER_EXTRA_COLS = {
+    "refunded_fen": "INTEGER NOT NULL DEFAULT 0",
+    "pay_status": "TEXT NOT NULL DEFAULT 'unpaid'",
+    "snapshot_json": "TEXT NOT NULL DEFAULT '{}'",
+    "wx_out_trade_no": "TEXT NOT NULL DEFAULT ''",
+    "wx_transaction_id": "TEXT NOT NULL DEFAULT ''",
+    "entitlement_granted": "INTEGER NOT NULL DEFAULT 0",
+    "closed_at": "REAL NOT NULL DEFAULT 0",
+}
+
+_SITE_COMMERCE_COLS = {
+    "refund_auto_enabled": "INTEGER NOT NULL DEFAULT 1",
+    "refund_fee_percent": "REAL NOT NULL DEFAULT 0",
+}
+
+_INVOICE_EXTRA_COLS = {
+    "ref_type": "TEXT NOT NULL DEFAULT 'booking'",
+    "ref_id": "TEXT NOT NULL DEFAULT ''",
 }
 
 _BOOKING_EXTRA_COLS = {
@@ -78,6 +101,21 @@ _VOUCHER_EXTRA_COLS = {
     "grant_kind": "TEXT NOT NULL DEFAULT 'product'",
 }
 
+_COUPON_EXTRA_COLS = {
+    "product_id": "INTEGER",
+    "grant_mode": "TEXT NOT NULL DEFAULT 'code'",
+    "calendar_md": "TEXT NOT NULL DEFAULT ''",
+    "last_granted_day": "TEXT NOT NULL DEFAULT ''",
+    "invite_reward_invitee": "INTEGER NOT NULL DEFAULT 0",
+    "invitee_product_id": "INTEGER",
+    "is_demo": "INTEGER NOT NULL DEFAULT 0",
+}
+
+_USER_INVITE_COLS = {
+    "invite_code": "TEXT NOT NULL DEFAULT ''",
+    "invited_by_user_id": "INTEGER",
+}
+
 _DOOR_REQ_EXTRA_COLS = {
     "result": "TEXT NOT NULL DEFAULT ''",
     "command_id": "TEXT NOT NULL DEFAULT ''",
@@ -88,6 +126,8 @@ _DOOR_REQ_EXTRA_COLS = {
 
 _USER_EXTRA_COLS = {
     "avatar_url": "TEXT NOT NULL DEFAULT ''",
+    "invite_code": "TEXT NOT NULL DEFAULT ''",
+    "invited_by_user_id": "INTEGER",
 }
 
 _STORE_EXTRA_COLS = {
@@ -239,6 +279,52 @@ async def _migrate_sqlite(conn) -> None:
     except Exception:
         logger.exception("printjob 迁移跳过")
 
+    try:
+        crows = await conn.execute(text("PRAGMA table_info(coupon)"))
+        cexisting = {r[1] for r in crows.fetchall()}
+        if cexisting:
+            for col, ddl in _COUPON_EXTRA_COLS.items():
+                if col not in cexisting:
+                    await conn.execute(text(f"ALTER TABLE coupon ADD COLUMN {col} {ddl}"))
+                    logger.info("迁移: coupon.{} 已添加", col)
+    except Exception:
+        logger.exception("coupon 迁移跳过")
+
+    try:
+        porows = await conn.execute(text("PRAGMA table_info(productorder)"))
+        poexisting = {r[1] for r in porows.fetchall()}
+        if poexisting:
+            for col, ddl in _PRODUCT_ORDER_EXTRA_COLS.items():
+                if col not in poexisting:
+                    await conn.execute(text(f"ALTER TABLE productorder ADD COLUMN {col} {ddl}"))
+                    logger.info("迁移: productorder.{} 已添加", col)
+            # 历史已支付单补齐 pay_status / entitlement_granted
+            await conn.execute(
+                text(
+                    "UPDATE productorder SET pay_status='paid', entitlement_granted=1 "
+                    "WHERE status='paid' AND (pay_status='' OR pay_status='unpaid')"
+                )
+            )
+    except Exception:
+        logger.exception("productorder 迁移跳过")
+
+    try:
+        irows = await conn.execute(text("PRAGMA table_info(invoicerequest)"))
+        iexisting = {r[1] for r in irows.fetchall()}
+        if iexisting:
+            for col, ddl in _INVOICE_EXTRA_COLS.items():
+                if col not in iexisting:
+                    await conn.execute(text(f"ALTER TABLE invoicerequest ADD COLUMN {col} {ddl}"))
+                    logger.info("迁移: invoicerequest.{} 已添加", col)
+            await conn.execute(
+                text(
+                    "UPDATE invoicerequest SET ref_type='booking', ref_id=order_id "
+                    "WHERE ref_id='' OR ref_id IS NULL"
+                )
+            )
+    except Exception:
+        logger.exception("invoicerequest 迁移跳过")
+
     # 订阅出站唯一键（旧库 create_all 后补索引）
     try:
         await conn.execute(
@@ -249,6 +335,18 @@ async def _migrate_sqlite(conn) -> None:
         )
     except Exception:
         logger.exception("notifyoutbox 唯一索引迁移跳过")
+
+    for ddl in (
+        "CREATE INDEX IF NOT EXISTS ix_booking_room_status_start ON booking (room_id, status, start_ts)",
+        "CREATE INDEX IF NOT EXISTS ix_booking_end_ts ON booking (end_ts)",
+        "CREATE INDEX IF NOT EXISTS ix_booking_start_ts ON booking (start_ts)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_staff_private_note "
+        "ON staffprivatenote (author_key, subject_type, subject_id)",
+    ):
+        try:
+            await conn.execute(text(ddl))
+        except Exception:
+            logger.exception("索引迁移跳过: {}", ddl)
 
 
 async def init_db() -> None:

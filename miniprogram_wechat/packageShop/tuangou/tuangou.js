@@ -4,7 +4,7 @@ const app = getApp()
 Page({
   data: {
     code: '',
-    tip: '内部券由店里发放。核销后获得次卡或订阅。',
+    tip: '输入活动券码领取天卡或订阅。团购自建券已下线。',
     formError: ''
   },
   onCode(e) {
@@ -18,11 +18,11 @@ Page({
     }
     app.requireLogin((ok) => {
       if (!ok) return
-      bridge.redeemVoucher(
+      bridge.claimCampaign(
         code,
         (data) => {
           wx.showModal({
-            title: '核销成功',
+            title: '领取成功',
             content: (data && data.message) || '已获得权益',
             showCancel: false
           })
@@ -33,4 +33,3 @@ Page({
     })
   }
 })
-

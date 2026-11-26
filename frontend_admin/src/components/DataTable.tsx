@@ -1,29 +1,58 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import type { ReactNode, SelectHTMLAttributes } from 'react'
 import { Button, Card, Input } from './ui'
+import { cn } from '@/lib/utils'
 
 export type SortState = { key: string; order: 'asc' | 'desc' }
+
+const selectCls =
+  'rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--ring)]'
+
+export function FilterSelect({
+  className,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select className={cn(selectCls, className)} {...props}>
+      {children}
+    </select>
+  )
+}
 
 export function Toolbar({
   q,
   onQ,
   children,
   placeholder = '检索…',
+  onRefresh,
+  refreshing,
 }: {
   q: string
   onQ: (v: string) => void
   children?: ReactNode
   placeholder?: string
+  onRefresh?: () => void
+  refreshing?: boolean
 }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <Input
-        className="max-w-xs"
-        value={q}
-        placeholder={placeholder}
-        onChange={(e) => onQ(e.target.value)}
-      />
+      <div className="relative max-w-xs flex-1 min-w-[12rem]">
+        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+        <Input
+          className="pl-8"
+          value={q}
+          placeholder={placeholder}
+          onChange={(e) => onQ(e.target.value)}
+        />
+      </div>
       {children}
+      {onRefresh ? (
+        <Button type="button" variant="outline" disabled={refreshing} onClick={onRefresh} title="刷新">
+          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+          刷新
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -64,7 +93,7 @@ export function Pager({
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className="mt-3 flex items-center justify-between text-sm text-slate-600">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
       <span>
         共 {total} 条 · 第 {page}/{pages} 页
       </span>
@@ -82,32 +111,61 @@ export function Pager({
   )
 }
 
+export function TableEmpty({ colSpan, loading, error, empty = '暂无数据' }: { colSpan: number; loading?: boolean; error?: string; empty?: string }) {
+  if (loading) {
+    return (
+      <tr>
+        <td className="px-3 py-8 text-center text-[var(--muted)]" colSpan={colSpan}>
+          加载中…
+        </td>
+      </tr>
+    )
+  }
+  if (error) {
+    return (
+      <tr>
+        <td className="px-3 py-8 text-center text-red-600" colSpan={colSpan}>
+          {error}
+        </td>
+      </tr>
+    )
+  }
+  return (
+    <tr>
+      <td className="px-3 py-8 text-center text-[var(--muted)]" colSpan={colSpan}>
+        {empty}
+      </td>
+    </tr>
+  )
+}
+
 export function TableCard({
   headers,
   children,
   footer,
+  className,
 }: {
   headers: ReactNode
   children: ReactNode
   footer?: ReactNode
+  className?: string
 }) {
   return (
-    <Card>
-      <div className="overflow-x-auto">
+    <Card className={cn('flex min-h-[min(70vh,calc(100vh-13rem))] flex-col', className)}>
+      <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead>
+          <thead className="sticky top-0 z-[1] bg-white">
             <tr className="border-b border-[var(--border)] text-slate-500">{headers}</tr>
           </thead>
           <tbody>{children}</tbody>
         </table>
       </div>
-      {footer}
+      {footer ? <div className="shrink-0 border-t border-[var(--border)] pt-3">{footer}</div> : null}
     </Card>
   )
 }
 
 export function useSortToggle(initial: SortState = { key: 'id', order: 'desc' }) {
-  // thin helper kept in-file consumers manage state themselves
   return initial
 }
 

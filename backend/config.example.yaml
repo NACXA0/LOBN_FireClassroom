@@ -10,6 +10,13 @@ jwt_refresh_secret: "change-me-refresh"
 hmac_cloud_secret: "replace-cloud-hmac-b"
 wechat_appid: ""
 wechat_secret: ""
+# 微信商户 APIv3（生产 is_prod/app_env=production 时必须齐全，且 simulate_payment=false）
+wechat_mch_id: ""
+wechat_mch_serial_no: ""
+wechat_apiv3_key: ""
+wechat_mch_private_key_path: ""   # 例: /etc/lobn/apiclient_key.pem
+wechat_notify_base_url: ""        # 例: https://fireclassroom.example.com
+pay_order_ttl_sec: 1800
 cors_origins:
   - "*"
   - "https://fireclassroom.aleedu.com"
@@ -33,3 +40,19 @@ subscribe_tmpl_class_soon: ""
 # 公共媒体根（ESA / CDN）。空则小程序用 API 同源 + /uploads/...
 # 例: https://media.example.com  → 库内存 /uploads/courses/a.pdf，客户端拼成 ESA 直链
 media_public_base: ""
+# 管理端总开关（也可用 START.sh 运维菜单写 data/admin_console.enabled 覆盖）
+admin_console_enabled: true
+# 管理员 / 店长 / 运维开启时段（周1=周一…7=周日；时 0–23 含）
+staff_access_windows:
+  admin:
+    weekdays: [1, 2, 3, 4, 5, 6, 7]
+    hour_start: 4
+    hour_end: 22
+  manager:
+    weekdays: [1, 2, 3, 4, 5, 6, 7]
+    hour_start: 4
+    hour_end: 22
+  ops:
+    weekdays: [1, 2, 3, 4, 5, 6, 7]
+    hour_start: 4
+    hour_end: 22

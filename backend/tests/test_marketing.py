@@ -4,14 +4,21 @@ from tests.helpers_shop import buy_visits, staff_token
 
 
 @pytest.mark.asyncio
-async def test_voucher_redeem(client):
+async def test_campaign_code_claim(client):
     token = (await client.post("/api/auth/wechat", json={"code": "v"})).json()["access_token"]
     h = {"Authorization": f"Bearer {token}"}
-    # demo TRIAL1 绑定单次体验商品
-    r = await client.post("/api/marketing/vouchers/redeem", headers=h, json={"code": "TRIAL1"})
+    # 示例活动券码 DEMOCODE1
+    r = await client.post("/api/marketing/campaigns/claim", headers=h, json={"code": "DEMOCODE1"})
     assert r.status_code == 200, r.text
     assert r.json().get("ok") is True
-    assert "已获得" in (r.json().get("message") or "")
+
+
+@pytest.mark.asyncio
+async def test_voucher_gone(client):
+    token = (await client.post("/api/auth/wechat", json={"code": "vg"})).json()["access_token"]
+    h = {"Authorization": f"Bearer {token}"}
+    r = await client.post("/api/marketing/vouchers/redeem", headers=h, json={"code": "X"})
+    assert r.status_code == 410
 
 
 @pytest.mark.asyncio

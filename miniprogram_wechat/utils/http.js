@@ -65,11 +65,15 @@ function request(url, urltype, method, data, token, message, successBack, failBa
 }
 
 function wechatLogin(code, successBack, failBack) {
+  let invite = ''
+  try {
+    invite = wx.getStorageSync('pendingInviteCode') || ''
+  } catch (e) {}
   request(
     '/api/auth/wechat',
     '',
     'POST',
-    { code: code },
+    { code: code, invite_code: invite || '' },
     '',
     '',
     function (data) {
@@ -81,6 +85,9 @@ function wechatLogin(code, successBack, failBack) {
       }
       wx.setStorageSync('accessToken', data.access_token)
       wx.setStorageSync('refreshToken', data.refresh_token)
+      try {
+        if (invite) wx.removeStorageSync('pendingInviteCode')
+      } catch (e) {}
       successBack(data)
     },
     failBack

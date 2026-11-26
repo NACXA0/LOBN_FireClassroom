@@ -22,11 +22,13 @@ async def test_profile_update_no_phone(client):
     patched = await client.patch(
         "/api/auth/profile",
         headers=h,
-        json={"nickname": "小明", "avatar_url": "https://example.com/a.png"},
+        json={"nickname": "小明"},
     )
     assert patched.status_code == 200
     assert patched.json()["nickname"] == "小明"
-    assert patched.json()["avatar_url"].endswith("a.png")
+    assert "avatar_url" not in patched.json()
     me = await client.get("/api/auth/me", headers=h)
     assert me.json()["nickname"] == "小明"
     assert "phone" not in me.json()
+    assert "avatar_url" not in me.json()
+

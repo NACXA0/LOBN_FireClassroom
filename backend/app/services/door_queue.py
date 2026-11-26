@@ -104,6 +104,52 @@ async def current_permit(
     }
 
 
+async def enqueue_staff_open(
+    session: AsyncSession,
+    room_id: int,
+    *,
+    target: str = "gate",
+    actor: str = "",
+) -> dict:
+    """店员远程开门：写入排队，由总控拉取；不依赖学员预约。"""
+    tgt = target if target in ("gate", "inner") else "gate"
+    room = await session.get(Room, room_id)
+    if room is None:
+        raise HTTPException(404, "教室不存在")
+    if tgt == "gate" and not room.gate_connected:
+        return {"accepted": False, "reason": "大门未连接", "target": tgt}
+
+    old = await session.exec(
+        select(DoorOpenRequest).where(
+            DoorOpenRequest.room_id == room_id,
+            DoorOpenRequest.status == "pending",
+            DoorOpenRequest.target == tgt,
+        )
+    )
+    for row in old.all():
+        if (row.grant_id or "").startswith("staff:"):
+            row.status = "cancelled"
+
+    req = DoorOpenRequest(
+        grant_id=f"staff:{int(time.time())}:{tgt}",
+        user_id=0,
+        room_id=room_id,
+        target=tgt,
+        status="pending",
+    )
+    session.add(req)
+    await session.commit()
+    await session.refresh(req)
+    label = "大门" if tgt == "gate" else "里门"
+    return {
+        "accepted": True,
+        "target": tgt,
+        "request_id": req.id,
+        "grant_id": req.grant_id,
+        "message": f"已下发{label}开门（{actor or '店员'}），等待总控执行",
+    }
+
+
 async def pending_requests(
     session: AsyncSession,
     limit: int = 20,
@@ -117,6 +163,13 @@ async def pending_requests(
     pending = await session.exec(select(DoorOpenRequest).where(*scan_clauses).limit(200))
     dirty = False
     for req in pending.all():
+        gid = req.grant_id or ""
+        if gid.startswith("staff:"):
+            # 店员开门：超过 2 分钟未消费则过期
+            if req.created_at and now - float(req.created_at) > 120:
+                req.status = "expired"
+                dirty = True
+            continue
         grant = await session.get(Grant, req.grant_id)
         if grant is None or grant.window_end < now:
             req.status = "expired"

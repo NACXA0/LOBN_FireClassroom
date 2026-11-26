@@ -576,22 +576,22 @@ Page({
             const packs = (Array.isArray(items) ? items : []).filter((p) => p.kind === 'session_pack')
             const single = packs.find((p) => (p.visit_count || 0) <= 1) || packs[0]
             const singleFen = single ? single.price_fen : 0
-            const singleLabel = singleFen ? '¥' + (singleFen / 100).toFixed(0) + '/次' : ''
+            const singleLabel = singleFen ? '¥' + (singleFen / 100).toFixed(0) + '/天' : ''
             const remain = (s && s.session_remaining) || 0
             let warnText = ''
             let warnLevel = ''
             let warnProductId = 0
             if (remain === 1) {
               warnText =
-                '将用尽：这周用完这 1 次，下周按单次付费' +
+                '将用尽：还剩 1 天，用完后按天付费' +
                 (singleLabel ? '（' + singleLabel + '）' : '')
               warnLevel = 'danger'
               warnProductId = (single && single.id) || 0
             } else if (remain > 0 && remain <= 3) {
               warnText =
-                '这周用完这 ' +
+                '天卡还剩 ' +
                 remain +
-                ' 次，下周按单次付费' +
+                ' 天，用完后按天付费' +
                 (singleLabel ? '（' + singleLabel + '）' : '')
               warnLevel = ''
             } else if (s && s.subscription_active && s.subscription_expire_ts) {
@@ -615,7 +615,7 @@ Page({
             const remain = (s && s.session_remaining) || 0
             if (remain > 0 && remain <= 3) {
               this.setData({
-                warnText: '这周用完这 ' + remain + ' 次，下周按单次付费',
+                warnText: remain === 1 ? '将用尽：还剩 1 天' : '天卡还剩 ' + remain + ' 天',
                 warnLevel: remain === 1 ? 'danger' : '',
                 warnProductId: 0
               })

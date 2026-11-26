@@ -9,3 +9,10 @@
   margin-bottom: var(--sp-5);
   line-height: 1.5;
 }
+.progress {
+  margin: var(--sp-4) 0;
+  font-weight: 600;
+}
+.ghost-btn {
+  margin-top: var(--sp-3);
+}

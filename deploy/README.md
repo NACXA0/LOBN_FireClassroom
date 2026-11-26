@@ -1,5 +1,7 @@
 # 部署
 
+业务配置、角色与启动说明见 [../docs/README.md](../docs/README.md)。
+
 Caddy 配置与生产目录约定（与开发同构）：
 
 ```text

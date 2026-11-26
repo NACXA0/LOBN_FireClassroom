@@ -141,132 +141,19 @@ def cmd_fix() -> int:
 async def _seed() -> None:
     import app.db as dbmod
     from app.db import init_db
-    from app.models import (
-        Course,
-        CourseMaterial,
-        Quiz,
-        QuizQuestion,
-        Store,
-        Teacher,
-        TeacherPresence,
-        TeacherShift,
-    )
-    from app.services.marketing import ensure_demo_vouchers
-    from app.services.shop import ensure_demo_products
-    from sqlmodel import select
+    from app.services.demo_seed import ensure_demo_bundle
 
     dbmod._engine = None
     dbmod._session_factory = None
     await init_db()
     factory = dbmod.session_factory()
     async with factory() as session:
-        await ensure_demo_products(session)
-        await ensure_demo_vouchers(session)
-
-        store = (await session.exec(select(Store).order_by(Store.id))).first()
-        if store:
-            if not (store.address_short or "").strip():
-                store.address_short = (store.name or "消防教室")[:12]
-            if not (store.address or "").strip():
-                store.address = "示例市示例区消防路 1 号"
-            if not store.emergency_phone:
-                store.emergency_phone = "119"
-            session.add(store)
-
-        teachers = list((await session.exec(select(Teacher))).all())
-        if not teachers:
-            t1 = Teacher(
-                school_id=store.id if store else 1,
-                name="张教员",
-                title="消防安全",
-                kind="resident",
-                featured=True,
-                bio="常驻教员，负责消操示范。",
-            )
-            t2 = Teacher(
-                school_id=store.id if store else 1,
-                name="李教官",
-                title="空降",
-                kind="guest",
-                featured=True,
-                bio="周末空降场次。",
-            )
-            session.add(t1)
-            session.add(t2)
-            await session.flush()
-            session.add(TeacherPresence(teacher_id=t1.id, school_id=t1.school_id, on_site=True, since_ts=time.time()))
-            now = time.time()
-            room_id = store.room_id if store else 1
-            for i, tid in enumerate([t1.id, t2.id]):
-                start = now + (i + 1) * 3600
-                session.add(
-                    TeacherShift(
-                        school_id=store.id if store else 1,
-                        teacher_id=tid,
-                        room_id=room_id,
-                        start_ts=start,
-                        end_ts=start + 2 * 3600,
-                        capacity=12,
-                    )
-                )
-            teachers = [t1, t2]
-            print(f"[OK] 注入老师 {len(teachers)}、排班与在场")
-
-        courses = list((await session.exec(select(Course))).all())
-        if not courses:
-            c1 = Course(title="消火栓与灭火器", cover_url="", sort_order=1)
-            c2 = Course(title="疏散与报警", cover_url="", sort_order=2)
-            session.add(c1)
-            session.add(c2)
-            await session.flush()
-            session.add(
-                CourseMaterial(
-                    course_id=c1.id,
-                    title="灭火器图示",
-                    kind="images",
-                    file_url="",
-                    image_urls=json.dumps([], ensure_ascii=False),
-                    require_pack=False,
-                    sort_order=1,
-                )
-            )
-            session.add(
-                CourseMaterial(
-                    course_id=c1.id,
-                    title="操作要点（PDF 占位）",
-                    kind="pdf",
-                    file_url="/uploads/demo/extinguisher.pdf",
-                    require_pack=True,
-                    sort_order=2,
-                )
-            )
-            q = Quiz(title="灭火器入门测", course_id=c1.id, require_pack=False, sort_order=1)
-            session.add(q)
-            await session.flush()
-            session.add(
-                QuizQuestion(
-                    quiz_id=q.id,
-                    kind="single",
-                    stem="干粉灭火器适用于哪类火灾？",
-                    options=json.dumps(["A 类", "B/C 类为主", "仅电气", "仅气体"], ensure_ascii=False),
-                    answer=json.dumps([1], ensure_ascii=False),
-                    sort_order=1,
-                )
-            )
-            session.add(
-                QuizQuestion(
-                    quiz_id=q.id,
-                    kind="judge",
-                    stem="灭火时应站在上风侧。",
-                    options=json.dumps(["正确", "错误"], ensure_ascii=False),
-                    answer=json.dumps([0], ensure_ascii=False),
-                    sort_order=2,
-                )
-            )
-            print("[OK] 注入课程、课件占位、测验")
-
-        await session.commit()
+        info = await ensure_demo_bundle(session)
     print("示例数据就绪（已有数据不会重复插入）")
+    if isinstance(info, dict) and info.get("staff"):
+        personas = (info.get("staff") or {}).get("personas") or []
+        for p in personas:
+            print(f"  账号 {p.get('key')}: {p.get('phone')} · {p.get('label')}")
 
 
 def cmd_seed() -> int:

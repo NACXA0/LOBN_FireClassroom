@@ -3,17 +3,19 @@ from __future__ import annotations
 import hashlib
 import hmac
 import time
+import uuid
 from dataclasses import dataclass, field
 
 import jwt
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.config import settings
 from app.db import get_session
-from app.models import StaffAccount, StaffStoreRole
+from app.models import StaffAccount, StaffSession, StaffStoreRole
+from app.services import access_control as access_ctl
 
 _bearer = HTTPBearer(auto_error=False)
 _SALT = b"lobn-staff-v1"
@@ -43,7 +45,12 @@ def normalize_phone(phone: str) -> str:
 
 def is_admin_phone(phone: str) -> bool:
     p = normalize_phone(phone)
-    return p in {normalize_phone(x) for x in (settings.admin_phones or []) if x}
+    if p in {normalize_phone(x) for x in (settings.admin_phones or []) if x}:
+        return True
+    # 开发示例管理员（不写入 settings，避免污染 is_prod 测试）
+    if not settings.is_prod and p == "13800000001":
+        return True
+    return False
 
 
 @dataclass
@@ -60,25 +67,41 @@ class StaffPrincipal:
     is_admin: bool = False
     # 口令登录或非生产默认身份：保持旧测试与本地开发可用
     legacy: bool = False
+    session_jti: str | None = None
+
+    @property
+    def in_platform_console(self) -> bool:
+        """平台管理员端：无当前门店。切到某店后进入门店端。"""
+        if self.legacy:
+            return self.active_store_id is None
+        return bool(self.is_admin) and self.active_store_id is None
+
+    def acting_store_role(self, store_id: int | None = None) -> str | None:
+        """当前（或指定）店的门店身份。管理员切入某店时临席店长。"""
+        sid = int(store_id) if store_id is not None else self.active_store_id
+        if sid is None:
+            return None
+        granted = self.store_roles.get(int(sid))
+        if granted in (ROLE_MANAGER, ROLE_OPS):
+            return granted
+        if self.legacy or self.is_admin:
+            return ROLE_MANAGER
+        return None
 
     @property
     def actor(self) -> str:
         who = self.phone or self.openid or ("legacy:" + settings.staff_username)
-        if self.is_admin:
-            role = ROLE_ADMIN
-            sid = "*"
-        else:
-            sid_n = self.active_store_id
-            role = self.store_roles.get(sid_n or -1) or self.kind
-            sid = str(sid_n) if sid_n is not None else "-"
+        if self.in_platform_console:
+            return f"{who}:{ROLE_ADMIN}:store=*"
+        sid_n = self.active_store_id
+        role = self.acting_store_role(sid_n) or self.kind
+        sid = str(sid_n) if sid_n is not None else "-"
         return f"{who}:{role}:store={sid}"
 
     def role_for(self, store_id: int | None) -> str | None:
-        if self.is_admin:
-            return ROLE_ADMIN
         if store_id is None:
-            return None
-        return self.store_roles.get(int(store_id))
+            return ROLE_ADMIN if self.in_platform_console else None
+        return self.acting_store_role(int(store_id))
 
     def can_access_store(self, store_id: int) -> bool:
         if self.legacy or self.is_admin:
@@ -86,31 +109,104 @@ class StaffPrincipal:
         return int(store_id) in self.store_ids
 
     def can_mutate_store(self, store_id: int) -> bool:
-        """店长/运维可改本店业务；平台管理员不做单店预约/定价操作。"""
+        """门店端可改本店业务；平台端管理员不改单店。"""
         if self.legacy:
             return True
         if self.is_admin:
-            return False
+            return self.active_store_id is not None and int(store_id) == int(self.active_store_id)
         return int(store_id) in self.store_ids
 
     def can_edit_price(self, store_id: int | None = None) -> bool:
+        """店长（含管理员临席店长）可改本店定价。"""
+        if self.legacy:
+            return True
+        sid = int(store_id) if store_id is not None else self.active_store_id
+        if sid is None:
+            return False
+        return self.acting_store_role(sid) == ROLE_MANAGER
+
+    def is_store_manager(self, store_id: int | None = None) -> bool:
+        """当前（或指定）门店是否为店长。"""
+        if self.legacy:
+            return True
+        sid = int(store_id) if store_id is not None else self.active_store_id
+        if sid is None:
+            return ROLE_MANAGER in self.store_roles.values()
+        return self.acting_store_role(sid) == ROLE_MANAGER
+
+    def managed_store_ids(self) -> list[int]:
+        """店长可管辖的门店 id。"""
+        if self.legacy:
+            return list(self.store_ids) if self.store_ids else []
+        if self.is_admin and self.active_store_id is not None:
+            return [int(self.active_store_id)]
+        return [sid for sid, role in self.store_roles.items() if role == ROLE_MANAGER]
+
+    def can_manage_staff_for(self, store_id: int) -> bool:
+        """平台端管理员可管店长；门店端店长可管本店运维。"""
+        if self.legacy:
+            return True
+        if self.in_platform_console:
+            return True
+        return self.acting_store_role(int(store_id)) == ROLE_MANAGER
+
+    def can_store_ops(self) -> bool:
+        """是否在门店端（预约/学员/商品等）。平台端（无当前店）不可。"""
+        if self.legacy or self.is_admin:
+            return self.active_store_id is not None
+        return bool(self.store_ids)
+
+    def can_assign_manager(self) -> bool:
+        """仅平台端可配置店长。"""
+        if self.legacy:
+            return self.in_platform_console
+        return self.in_platform_console
+
+    def can_assign_ops(self) -> bool:
+        """门店端店长（含管理员临席）可配运维。"""
         if self.legacy:
             return True
         if self.is_admin:
-            return False
-        sid = int(store_id) if store_id is not None else (self.active_store_id or 0)
-        return self.store_roles.get(sid) == ROLE_MANAGER
+            return self.active_store_id is not None
+        return bool(self.managed_store_ids())
 
     def require_admin(self) -> None:
         if self.legacy or self.is_admin:
             return
         raise HTTPException(403, "需要管理员")
 
+    def require_platform_console(self) -> None:
+        """平台端接口：门店开通、系统设置等。"""
+        if self.legacy and self.active_store_id is None:
+            return
+        if self.in_platform_console:
+            return
+        if self.is_admin and self.active_store_id is not None:
+            raise HTTPException(403, "当前在门店端，请先回到平台管理员")
+        raise HTTPException(403, "需要平台管理员")
+
+    def require_store_ops(self) -> None:
+        """单店运营接口：需已进入门店端。"""
+        if self.can_store_ops():
+            return
+        if self.is_admin:
+            raise HTTPException(403, "请先从侧栏进入具体门店")
+        raise HTTPException(403, "需要店长或运维身份")
+
+    def require_staff_manage(self, store_id: int | None = None) -> None:
+        if self.legacy or self.in_platform_console:
+            return
+        if store_id is not None and self.can_manage_staff_for(store_id):
+            return
+        if store_id is None and self.managed_store_ids():
+            return
+        raise HTTPException(403, "需要管理员或店长")
+
     def require_store_mutate(self, store_id: int) -> None:
         if self.can_mutate_store(store_id):
             return
-        if self.is_admin:
-            raise HTTPException(403, "管理员不操作单店业务，请使用店长/运维账号")
+        if self.is_admin and self.active_store_id is None:
+            raise HTTPException(403, "请先从侧栏进入具体门店")
         raise HTTPException(403, "无权操作该门店")
 
     def require_price_edit(self, store_id: int | None = None) -> None:
@@ -119,10 +215,11 @@ class StaffPrincipal:
         raise HTTPException(403, "仅店长可改价")
 
     def filter_store_ids(self, requested: int | None = None) -> list[int] | None:
-        """None = 不限制（管理员/legacy）；否则返回可访问 store_id 列表。"""
+        """None = 不限制（管理员/legacy 始终全部门店）；店员返回可访问列表。
+
+        注意：as_store_id 只表示「当前工作店」上下文，不能把管理员的门店列表裁成单店。
+        """
         if self.legacy or self.is_admin:
-            if requested is not None:
-                return [int(requested)]
             return None
         ids = list(self.store_ids)
         if requested is not None:
@@ -143,14 +240,17 @@ def create_staff_token(
     phone: str = "",
     openid: str = "",
     legacy: bool = False,
+    jti: str | None = None,
+    ttl_sec: int = 8 * 3600,
 ) -> str:
     now = int(time.time())
     roles = [[int(sid), role] for sid, role in (store_roles or {}).items()]
     payload = {
         "sub": sub,
         "iat": now,
-        "exp": now + 8 * 3600,
+        "exp": now + ttl_sec,
         "typ": "staff",
+        "jti": jti or uuid.uuid4().hex,
         "adm": bool(is_admin),
         "aid": account_id,
         "roles": roles,
@@ -160,6 +260,50 @@ def create_staff_token(
         "legacy": bool(legacy),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+
+
+async def register_staff_session(
+    session: AsyncSession,
+    principal: StaffPrincipal,
+    *,
+    request: Request | None = None,
+    ttl_sec: int = 8 * 3600,
+) -> str:
+    """签发带 jti 的令牌并登记可撤销会话。"""
+    access_ctl.assert_staff_access(principal)
+    jti = uuid.uuid4().hex
+    now = time.time()
+    ua = ""
+    ip = ""
+    if request is not None:
+        ua = (request.headers.get("user-agent") or "")[:240]
+        ip = (request.client.host if request.client else "")[:64]
+    row = StaffSession(
+        jti=jti,
+        account_id=principal.account_id,
+        actor=principal.actor,
+        role_key=access_ctl.role_key_for_principal(principal),
+        created_at=now,
+        expires_at=now + ttl_sec,
+        revoked=False,
+        user_agent=ua,
+        ip=ip,
+        last_seen_at=now,
+    )
+    session.add(row)
+    await session.commit()
+    return create_staff_token(
+        sub=principal.phone or principal.openid or settings.staff_username,
+        is_admin=principal.is_admin,
+        account_id=principal.account_id,
+        store_roles=principal.store_roles,
+        active_store_id=principal.active_store_id,
+        phone=principal.phone,
+        openid=principal.openid,
+        legacy=principal.legacy,
+        jti=jti,
+        ttl_sec=ttl_sec,
+    )
 
 
 def principal_from_claims(data: dict) -> StaffPrincipal:
@@ -177,6 +321,7 @@ def principal_from_claims(data: dict) -> StaffPrincipal:
     active = data.get("sid")
     active_store_id = int(active) if active is not None else (next(iter(store_roles), None))
     kind = ROLE_ADMIN if is_admin else (store_roles.get(active_store_id or -1) or ROLE_OPS)
+    jti = data.get("jti")
     return StaffPrincipal(
         kind=kind,
         phone=str(data.get("phone") or ""),
@@ -187,6 +332,7 @@ def principal_from_claims(data: dict) -> StaffPrincipal:
         active_store_id=active_store_id,
         is_admin=is_admin,
         legacy=legacy,
+        session_jti=str(jti) if jti else None,
     )
 
 
@@ -223,6 +369,8 @@ async def load_principal_for_account(session: AsyncSession, account: StaffAccoun
 
 
 def token_for_principal(principal: StaffPrincipal) -> str:
+    """无会话登记的签发（测试/内部）；登录请用 register_staff_session。"""
+    access_ctl.assert_staff_access(principal)
     sub = principal.phone or principal.openid or settings.staff_username
     return create_staff_token(
         sub=sub,
@@ -236,24 +384,59 @@ def token_for_principal(principal: StaffPrincipal) -> str:
     )
 
 
+# 内存节流：避免每个请求都写 last_seen
+_last_seen_touch: dict[str, float] = {}
+_LAST_SEEN_MIN_INTERVAL = 60.0
+
+
+async def _check_session_jti(session: AsyncSession, jti: str | None) -> None:
+    if not jti:
+        return
+    row = await session.get(StaffSession, jti)
+    if row is None:
+        # 旧令牌无登记时放行至过期；新登录必有行
+        return
+    now = time.time()
+    if row.revoked or row.expires_at < now:
+        raise HTTPException(401, "会话已失效，请重新登录")
+    prev = _last_seen_touch.get(jti, 0.0)
+    if now - prev < _LAST_SEEN_MIN_INTERVAL:
+        return
+    _last_seen_touch[jti] = now
+    row.last_seen_at = now
+    await session.commit()
+
+
 async def current_staff(
+    request: Request,
     cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
     as_store_id: int | None = Query(default=None),
+    session: AsyncSession = Depends(get_session),
 ) -> StaffPrincipal:
+    access_ctl.assert_console_open()
+
     # 非生产：无令牌时给 legacy 超管，便于本地开发
     if not settings.is_prod:
         if cred is None:
-            return legacy_admin_principal()
+            principal = legacy_admin_principal()
+            access_ctl.assert_staff_access(principal)
+            return principal
         try:
             data = jwt.decode(cred.credentials, settings.jwt_secret, algorithms=["HS256"])
             if data.get("typ") == "staff":
+                await _check_session_jti(session, data.get("jti"))
                 principal = principal_from_claims(data)
                 if as_store_id is not None and principal.can_access_store(as_store_id):
                     principal.active_store_id = int(as_store_id)
+                access_ctl.assert_staff_access(principal)
                 return principal
+        except HTTPException:
+            raise
         except Exception:
             pass
-        return legacy_admin_principal()
+        principal = legacy_admin_principal()
+        access_ctl.assert_staff_access(principal)
+        return principal
 
     if cred is None:
         raise HTTPException(401, "未登录")
@@ -261,6 +444,7 @@ async def current_staff(
         data = jwt.decode(cred.credentials, settings.jwt_secret, algorithms=["HS256"])
         if data.get("typ") != "staff":
             raise HTTPException(403, "需要店员令牌")
+        await _check_session_jti(session, data.get("jti"))
         principal = principal_from_claims(data)
     except HTTPException:
         raise
@@ -271,6 +455,8 @@ async def current_staff(
         if not principal.can_access_store(as_store_id):
             raise HTTPException(403, "无权切换到该门店")
         principal.active_store_id = int(as_store_id)
+    access_ctl.assert_staff_access(principal)
+    _ = request
     return principal
 
 

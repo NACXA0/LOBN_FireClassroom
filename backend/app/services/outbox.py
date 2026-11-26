@@ -131,44 +131,91 @@ async def enqueue_class_soon(session: AsyncSession) -> int:
     return n
 
 
+async def enqueue_batch(
+    session: AsyncSession,
+    rows: list[NotifyOutbox],
+) -> int:
+    """一次事务写入多行；唯一键冲突逐条跳过。"""
+    if not rows:
+        return 0
+    n = 0
+    for row in rows:
+        session.add(row)
+        try:
+            await session.flush()
+            n += 1
+        except IntegrityError:
+            await session.rollback()
+            # 回滚后需重新加入后续行的会话状态：改用逐条 commit 兜底
+            for leftover in rows[n:]:
+                session.add(leftover)
+                try:
+                    await session.commit()
+                    n += 1
+                except IntegrityError:
+                    await session.rollback()
+            return n
+    await session.commit()
+    return n
+
+
 async def enqueue_wrong_and_weekly(session: AsyncSession) -> int:
-    """错题 3 天未复习、周日周报：入站（无模板则 skipped）。"""
+    """错题 3 天未复习、周日周报：按主键分批入站（无模板则 skipped）。"""
     from app.models import QuizAttempt, User
     from app.services import learn as learn_svc
 
     n = 0
     now = time.time()
-    # 周日 18:00–22:00 本地：周报
     loc = local_dt(now)
-    if loc.weekday() == 6 and 18 <= loc.hour < 22:
-        users = list((await session.exec(select(User))).all())
-        day_key = loc.strftime("%Y%m%d")
-        for u in users:
-            if not u.id:
-                continue
-            row = await enqueue(
-                session,
-                user_id=u.id,
-                template_key="weekly_summary",
-                ref_type="weekly",
-                ref_id=day_key,
-                payload={"title": "本周学习周报", "hint": "打开查看进步"},
-            )
-            if row is not None:
-                n += 1
+    tmpl_ids = subscribe_tmpl_ids()
 
-    # 错题 3 天未复习
+    if loc.weekday() == 6 and 18 <= loc.hour < 22:
+        day_key = loc.strftime("%Y%m%d")
+        last_id = 0
+        while True:
+            users = list(
+                (
+                    await session.exec(
+                        select(User).where(User.id > last_id).order_by(User.id).limit(200)
+                    )
+                ).all()
+            )
+            if not users:
+                break
+            last_id = int(users[-1].id or last_id)
+            batch: list[NotifyOutbox] = []
+            for u in users:
+                if not u.id:
+                    continue
+                status = "queued" if tmpl_ids.get("weekly_summary") else "skipped"
+                batch.append(
+                    NotifyOutbox(
+                        user_id=u.id,
+                        template_key="weekly_summary",
+                        ref_type="weekly",
+                        ref_id=day_key,
+                        payload='{"title":"本周学习周报","hint":"打开查看进步"}',
+                        status=status,
+                    )
+                )
+            n += await enqueue_batch(session, batch)
+
     cutoff = now - 3 * 86400
+    # 只拉近 30 天且按用户聚合；限制扫描量
     attempts = list(
         (
             await session.exec(
-                select(QuizAttempt).where(QuizAttempt.created_at >= now - 30 * 86400)
+                select(QuizAttempt)
+                .where(QuizAttempt.created_at >= now - 30 * 86400)
+                .order_by(QuizAttempt.id.desc())
+                .limit(2000)
             )
         ).all()
     )
     by_user: dict[int, list] = {}
     for a in attempts:
         by_user.setdefault(a.user_id, []).append(a)
+    batch: list[NotifyOutbox] = []
     for uid, atts in by_user.items():
         atts.sort(key=lambda x: x.created_at)
         _, _, latest = learn_svc._collect_question_stats(atts)  # noqa: SLF001
@@ -177,17 +224,23 @@ async def enqueue_wrong_and_weekly(session: AsyncSession) -> int:
                 continue
             at = float(st.get("at") or 0)
             if at and at <= cutoff:
-                row = await enqueue(
-                    session,
-                    user_id=uid,
-                    template_key="wrong_remind",
-                    ref_type="question",
-                    ref_id=str(qid),
-                    payload={"title": "错题待复习", "hint": "打开错题本继续"},
+                status = "queued" if tmpl_ids.get("wrong_remind") else "skipped"
+                batch.append(
+                    NotifyOutbox(
+                        user_id=uid,
+                        template_key="wrong_remind",
+                        ref_type="question",
+                        ref_id=str(qid),
+                        payload='{"title":"错题待复习","hint":"打开错题本继续"}',
+                        status=status,
+                    )
                 )
-                if row is not None:
-                    n += 1
-                break  # 每用户每天最多一条错题提醒（靠 unique + 这里 break）
+                break
+        if len(batch) >= 200:
+            n += await enqueue_batch(session, batch)
+            batch = []
+    if batch:
+        n += await enqueue_batch(session, batch)
     return n
 
 

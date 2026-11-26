@@ -1,89 +1,137 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
-import { api, getToken, setToken } from '@/lib/api'
+import { getToken } from '@/lib/api'
+import { fetchStaffMe, isPlatformConsole, type StaffMe } from '@/lib/staff'
+import { StoreProvider, useStore } from '@/lib/storeContext'
 import { ActivityPage } from '@/pages/Activity'
 import { BookingsPage } from '@/pages/Bookings'
-import { CouponsPage } from '@/pages/Coupons'
+import { CampaignsPage } from '@/pages/Campaigns'
 import { LoginPage } from '@/pages/Login'
 import { OpsPage } from '@/pages/Ops'
 import { OrdersPage } from '@/pages/Orders'
 import { OverviewPage } from '@/pages/Overview'
+import { SessionsPage } from '@/pages/Sessions'
 import { SettingsPage } from '@/pages/Settings'
 import { TeachersPage } from '@/pages/Teachers'
 import { UsersPage } from '@/pages/Users'
 import { LearnPage } from '@/pages/Learn'
+import { InvoicesPage } from '@/pages/Invoices'
+import { ProductOrdersPage } from '@/pages/ProductOrders'
 import { ProductsPage } from '@/pages/Products'
 import { StaffPage } from '@/pages/Staff'
+import { StaffDetailPage } from '@/pages/StaffDetail'
+import { StoreDetailPage } from '@/pages/StoreDetail'
+import { StoreProfilePage } from '@/pages/StoreProfile'
 import { StoresPage } from '@/pages/Stores'
-import { VouchersPage } from '@/pages/Vouchers'
+import { TeacherDetailPage } from '@/pages/TeacherDetail'
+import { UserDetailPage } from '@/pages/UserDetail'
 
-function RequireAuth({ children, isProd }: { children: ReactNode; isProd: boolean }) {
-  if (!isProd) return children
+function RequireAuth({ children }: { children: ReactNode }) {
   if (!getToken()) return <Navigate to="/login" replace />
   return children
 }
 
-export default function App() {
-  const [ready, setReady] = useState(false)
-  const [isProd, setIsProd] = useState(true)
+function useGateMe(): StaffMe | null | undefined {
+  const { me, loading } = useStore()
+  const [fallback, setFallback] = useState<StaffMe | null | undefined>(undefined)
 
   useEffect(() => {
+    if (me || loading) return
     let cancelled = false
-    ;(async () => {
-      try {
-        const mode = await api<{ is_prod: boolean }>('/api/admin/auth-mode')
-        if (cancelled) return
-        setIsProd(!!mode.is_prod)
-        if (!mode.is_prod && !getToken()) {
-          // 非生产：自动拿一枚店员令牌，避免前端仍卡在登录页
-          const data = await api<{ access_token: string }>('/api/admin/login', {
-            method: 'POST',
-            body: JSON.stringify({ username: 'admin', password: '' }),
-          })
-          if (!cancelled) setToken(data.access_token)
-        }
-      } catch {
-        if (!cancelled) setIsProd(true)
-      } finally {
-        if (!cancelled) setReady(true)
-      }
-    })()
+    fetchStaffMe()
+      .then((m) => {
+        if (!cancelled) setFallback(m)
+      })
+      .catch(() => {
+        if (!cancelled) setFallback(null)
+      })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [me, loading])
 
-  if (!ready) {
-    return <p className="p-8 text-[var(--muted)]">加载中…</p>
-  }
+  if (me) return me
+  if (loading) return undefined
+  return fallback
+}
 
+function canStoreOps(m: StaffMe) {
+  return !!m.can_store_ops
+}
+
+function canPlatform(m: StaffMe) {
+  return isPlatformConsole(m)
+}
+
+function canStaffPage(m: StaffMe) {
+  return !!(m.legacy || m.can_manage_staff || m.can_assign_manager || m.can_assign_ops)
+}
+
+function Gate({
+  allow,
+  children,
+}: {
+  allow: (m: StaffMe) => boolean
+  children: ReactNode
+}) {
+  const me = useGateMe()
+  if (me === undefined) return <p className="text-[var(--muted)]">加载中…</p>
+  if (!me || !allow(me)) return <Navigate to="/" replace />
+  return children
+}
+
+export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={isProd ? <LoginPage /> : <Navigate to="/" replace />} />
+      <Route path="/login" element={<LoginPage />} />
       <Route
         path="/"
         element={
-          <RequireAuth isProd={isProd}>
-            <Layout />
+          <RequireAuth>
+            <StoreProvider>
+              <Layout />
+            </StoreProvider>
           </RequireAuth>
         }
       >
         <Route index element={<OverviewPage />} />
-        <Route path="bookings" element={<BookingsPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="rooms" element={<Navigate to="/" replace />} />
-        <Route path="users" element={<UsersPage />} />
-        <Route path="teachers" element={<TeachersPage />} />
-        <Route path="coupons" element={<CouponsPage />} />
-        <Route path="products" element={<ProductsPage />} />
-        <Route path="stores" element={<StoresPage />} />
-        <Route path="staff" element={<StaffPage />} />
-        <Route path="learn" element={<LearnPage />} />
-        <Route path="vouchers" element={<VouchersPage />} />
-        <Route path="activity" element={<ActivityPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="ops" element={<OpsPage />} />
+        <Route path="bookings" element={<Gate allow={canStoreOps}><BookingsPage /></Gate>} />
+        <Route path="orders" element={<Gate allow={canStoreOps}><OrdersPage /></Gate>} />
+        <Route path="product-orders" element={<Gate allow={canStoreOps}><ProductOrdersPage /></Gate>} />
+        <Route path="invoices" element={<Gate allow={canStoreOps}><InvoicesPage /></Gate>} />
+        <Route path="store" element={<Gate allow={canStoreOps}><StoreProfilePage /></Gate>} />
+        <Route path="users" element={<Gate allow={canStoreOps}><UsersPage /></Gate>} />
+        <Route path="users/:id" element={<Gate allow={canStoreOps}><UserDetailPage /></Gate>} />
+        <Route path="teachers" element={<Gate allow={canStoreOps}><TeachersPage /></Gate>} />
+        <Route path="teachers/:id" element={<Gate allow={canStoreOps}><TeacherDetailPage /></Gate>} />
+        <Route path="campaigns" element={<Gate allow={canStoreOps}><CampaignsPage /></Gate>} />
+        <Route path="coupons" element={<Navigate to="/campaigns" replace />} />
+        <Route path="products" element={<Gate allow={canStoreOps}><ProductsPage /></Gate>} />
+        <Route path="stores" element={<Gate allow={canPlatform}><StoresPage /></Gate>} />
+        <Route path="stores/:id" element={<Gate allow={canPlatform}><StoreDetailPage /></Gate>} />
+        <Route path="staff" element={<Gate allow={canStaffPage}><StaffPage /></Gate>} />
+        <Route path="staff/:id" element={<Gate allow={canStaffPage}><StaffDetailPage /></Gate>} />
+        <Route path="learn" element={<Gate allow={canStoreOps}><LearnPage /></Gate>} />
+        <Route path="vouchers" element={<Navigate to="/campaigns" replace />} />
+        <Route path="activity" element={<Gate allow={canStoreOps}><ActivityPage /></Gate>} />
+        <Route path="settings" element={<Gate allow={canPlatform}><SettingsPage /></Gate>} />
+        <Route
+          path="sessions"
+          element={
+            <Gate allow={(m) => isPlatformConsole(m) || !!m.can_ops}>
+              <SessionsPage />
+            </Gate>
+          }
+        />
+        <Route
+          path="ops"
+          element={
+            <Gate allow={(m) => isPlatformConsole(m) || !!m.can_ops}>
+              <OpsPage />
+            </Gate>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

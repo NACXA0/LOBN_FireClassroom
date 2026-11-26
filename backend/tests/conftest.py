@@ -19,6 +19,12 @@ async def client(tmp_path, monkeypatch):
     cfg.settings.hmac_cloud_secret = "test-hmac-secret-key-32bytes-ok!"
     cfg.settings.jwt_secret = "test-jwt-secret-key-32-bytes-long!"
     cfg.settings.jwt_refresh_secret = "test-refresh-secret-key-32bytes!"
+    cfg.settings.admin_console_enabled = True
+    cfg.settings.staff_access_windows = {
+        "admin": {"weekdays": [1, 2, 3, 4, 5, 6, 7], "hour_start": 0, "hour_end": 23},
+        "manager": {"weekdays": [1, 2, 3, 4, 5, 6, 7], "hour_start": 0, "hour_end": 23},
+        "ops": {"weekdays": [1, 2, 3, 4, 5, 6, 7], "hour_start": 0, "hour_end": 23},
+    }
     dbmod._engine = None
     dbmod._session_factory = None
 

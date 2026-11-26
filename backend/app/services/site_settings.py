@@ -56,6 +56,8 @@ _PUBLIC_KEYS = (
     "service_qr_url",
     "guide_body",
     "features_version",
+    "refund_auto_enabled",
+    "refund_fee_percent",
     "updated_at",
 )
 
@@ -205,7 +207,12 @@ def shanghai_week_bounds(ts: float | None = None) -> tuple[float, float]:
     return monday.timestamp(), next_monday.timestamp()
 
 
+_SETTINGS_PUBLIC_KEY = "sitesettings:public"
+_SETTINGS_TTL = 30.0
+
+
 async def get_or_create(session: AsyncSession) -> SiteSettings:
+    # 始终从当前 session 取行，避免缓存 ORM 实例导致 DetachedInstanceError
     row = await session.get(SiteSettings, 1)
     if row is None:
         row = SiteSettings(
@@ -217,6 +224,24 @@ async def get_or_create(session: AsyncSession) -> SiteSettings:
         await session.commit()
         await session.refresh(row)
     return row
+
+
+async def cached_public_dict(session: AsyncSession) -> dict:
+    from app.services.ttl_cache import cache
+
+    hit = cache.get(_SETTINGS_PUBLIC_KEY)
+    if isinstance(hit, dict):
+        return hit
+    row = await get_or_create(session)
+    payload = public_dict(row)
+    cache.set(_SETTINGS_PUBLIC_KEY, payload, _SETTINGS_TTL)
+    return payload
+
+
+def invalidate_settings_cache() -> None:
+    from app.services.ttl_cache import cache
+
+    cache.delete(_SETTINGS_PUBLIC_KEY)
 
 
 def local_dt(ts: float | None = None) -> datetime:
@@ -264,4 +289,7 @@ def parse_durations(row: SiteSettings) -> list[int]:
 
 
 def public_dict(row: SiteSettings) -> dict:
-    return {k: getattr(row, k) for k in _PUBLIC_KEYS}
+    data = {k: getattr(row, k) for k in _PUBLIC_KEYS}
+    data["pay_simulate"] = bool(settings.simulate_payment)
+    data["pay_configured"] = bool(settings.wechat_pay_configured())
+    return data

@@ -5,7 +5,8 @@ Page({
   data: {
     isLogin: false,
     nickname: '',
-    avatar: '',
+    nicknameDraft: '',
+    needNickname: false,
     tier: 'locked',
     answered: 0,
     unlockAt: 10,
@@ -23,7 +24,8 @@ Page({
     showWeekly: false,
     ctaLabel: '微信登录',
     netFail: false,
-    nextQuizId: 0
+    nextQuizId: 0,
+    inviteCode: ''
   },
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
@@ -45,10 +47,27 @@ Page({
       return
     }
     const u = app.globalData.userProfile || {}
+    const nick = u.nickname || '微信用户'
     this.setData({
-      nickname: u.nickname || '微信用户',
-      avatar: u.avatar_url || ''
+      nickname: nick,
+      nicknameDraft: nick === '微信用户' ? '' : nick,
+      needNickname: !!u.need_nickname || nick === '微信用户',
+      inviteCode: u.invite_code || ''
     })
+    bridge.me(
+      (me) => {
+        if (!me) return
+        app.globalData.userProfile = Object.assign({}, app.globalData.userProfile || {}, me)
+        const n = me.nickname || '微信用户'
+        this.setData({
+          inviteCode: me.invite_code || '',
+          nickname: n,
+          nicknameDraft: n === '微信用户' ? '' : n,
+          needNickname: !!me.need_nickname || n === '微信用户'
+        })
+      },
+      () => {}
+    )
     bridge.learnDashboard(
       (d) => this._apply(d),
       () => this.setData({ netFail: true, ctaLabel: '刷 10 题' })
@@ -97,10 +116,31 @@ Page({
   onHeaderTap() {
     if (!this.data.isLogin) this.goLogin()
   },
+  onNicknameBlur(e) {
+    const name = ((e && e.detail && e.detail.value) || '').trim()
+    if (!name) return
+    bridge.updateProfile(
+      { nickname: name },
+      (me) => {
+        const n = (me && me.nickname) || name
+        app.globalData.userProfile = Object.assign({}, app.globalData.userProfile || {}, me || {}, {
+          nickname: n,
+          need_nickname: false
+        })
+        this.setData({ nickname: n, nicknameDraft: n, needNickname: false })
+        wx.showToast({ title: '已更新昵称', icon: 'success' })
+      },
+      () => wx.showToast({ title: '保存失败', icon: 'none' })
+    )
+  },
   goLogin() {
     app.requireLogin((ok) => {
       if (ok) this.reload()
     })
+  },
+  copyInvite() {
+    if (!this.data.inviteCode) return
+    wx.setClipboardData({ data: String(this.data.inviteCode) })
   },
   goSettings() {
     wx.navigateTo({ url: '/packageUser/settings/settings' })

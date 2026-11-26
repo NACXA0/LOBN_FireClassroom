@@ -50,15 +50,57 @@ async def count_shift_occupancy(
     shift_start: float,
     shift_end: float,
 ) -> int:
+    from sqlmodel import func
+
     result = await session.exec(
-        select(Booking).where(
+        select(func.count())
+        .select_from(Booking)
+        .where(
             Booking.room_id == room_id,
             col(Booking.status).in_(list(_OCCUPY_STATUSES)),
             Booking.start_ts < shift_end,
             Booking.end_ts > shift_start,
         )
     )
-    return len(result.all())
+    return int(result.one() or 0)
+
+
+async def occupancy_by_shifts(
+    session: AsyncSession,
+    shifts: list[TeacherShift],
+) -> dict[int, int]:
+    """一条查询算出多班次已约人数；无重叠班次返回空 dict。"""
+    from sqlmodel import func
+
+    if not shifts:
+        return {}
+    room_ids = {int(s.room_id) for s in shifts}
+    min_start = min(float(s.start_ts) for s in shifts)
+    max_end = max(float(s.end_ts) for s in shifts)
+    rows = list(
+        (
+            await session.exec(
+                select(Booking).where(
+                    col(Booking.room_id).in_(list(room_ids)),
+                    col(Booking.status).in_(list(_OCCUPY_STATUSES)),
+                    Booking.start_ts < max_end,
+                    Booking.end_ts > min_start,
+                )
+            )
+        ).all()
+    )
+    out: dict[int, int] = {int(s.id): 0 for s in shifts if s.id is not None}
+    for s in shifts:
+        if s.id is None:
+            continue
+        n = 0
+        for b in rows:
+            if int(b.room_id) != int(s.room_id):
+                continue
+            if b.start_ts < s.end_ts and b.end_ts > s.start_ts:
+                n += 1
+        out[int(s.id)] = n
+    return out
 
 
 async def assert_shift_capacity(
@@ -187,12 +229,13 @@ async def board(session: AsyncSession, *, store_id: int | None = None) -> dict:
         )
     ).all()
 
+    occ = await occupancy_by_shifts(session, list(today_shifts))
     today = []
     for s in today_shifts:
         t = teachers.get(s.teacher_id)
         if t is None:
             continue
-        booked = await count_shift_occupancy(session, s.room_id, s.start_ts, s.end_ts)
+        booked = occ.get(int(s.id or 0), 0)
         today.append(_shift_item(s, t, booked, now))
 
     next_item = None
@@ -204,11 +247,12 @@ async def board(session: AsyncSession, *, store_id: int | None = None) -> dict:
             .limit(20)
         )
     ).all()
+    occ_up = await occupancy_by_shifts(session, list(upcoming[:5]))
     for s in upcoming:
         t = teachers.get(s.teacher_id)
         if t is None:
             continue
-        booked = await count_shift_occupancy(session, s.room_id, s.start_ts, s.end_ts)
+        booked = occ_up.get(int(s.id or 0), 0)
         next_item = _shift_item(s, t, booked, now)
         break
 
@@ -277,13 +321,14 @@ async def week_board(
         )
     ).all()
 
+    occ = await occupancy_by_shifts(session, list(shifts))
     days: dict[str, list] = {}
     for s in shifts:
         t = teachers.get(s.teacher_id)
         if t is None:
             continue
         key = local_dt(s.start_ts).strftime("%Y-%m-%d")
-        booked = await count_shift_occupancy(session, s.room_id, s.start_ts, s.end_ts)
+        booked = occ.get(int(s.id or 0), 0)
         days.setdefault(key, []).append(_shift_item(s, t, booked, now))
 
     out_days = [{"day": k, "shifts": days[k]} for k in sorted(days.keys())]

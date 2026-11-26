@@ -38,7 +38,8 @@
       "pages": [
         "shop/shop",
         "tuangou/tuangou",
-        "productStores/productStores"
+        "productStores/productStores",
+        "myOrders/myOrders"
       ]
     },
     {

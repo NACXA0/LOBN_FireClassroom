@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Pager, SortTh, TableCard, Toolbar } from '@/components/DataTable'
-import { Button, PageHeader, Stat } from '@/components/ui'
+import { PageHeader, Stat } from '@/components/ui'
 import { usePagedList } from '@/hooks/usePagedList'
 import { api } from '@/lib/api'
 import { fmtTime } from '@/lib/utils'
@@ -31,18 +32,6 @@ type Business = {
   today_open_minutes?: number
 }
 
-type Invoice = {
-  id: number
-  order_id: string
-  user_id: number
-  title: string
-  tax_no: string
-  email: string
-  status: string
-  note: string
-  created_at: number
-}
-
 const statusText: Record<string, string> = {
   pending_pay: '待支付',
   pending_confirm: '待确认',
@@ -52,49 +41,35 @@ const statusText: Record<string, string> = {
   cancelled: '已取消',
 }
 
+/** 预约订单（booking）。商品订单见 /product-orders，发票见 /invoices。 */
 export function OrdersPage() {
   const list = usePagedList<Order>('/api/admin/orders', { key: 'created_at', order: 'desc' })
   const [biz, setBiz] = useState<Business | null>(null)
-  const [invoices, setInvoices] = useState<Invoice[]>([])
-
-  async function loadBiz() {
-    setBiz(await api<Business>('/api/admin/business'))
-    const inv = await api<{ items: Invoice[] }>('/api/admin/invoices?page_size=30')
-    setInvoices(inv.items)
-  }
 
   useEffect(() => {
-    void loadBiz().catch(() => {})
+    api<Business>('/api/admin/business')
+      .then(setBiz)
+      .catch(() => {})
   }, [])
-
-  async function markInvoice(id: number, status: 'issued' | 'rejected') {
-    await api(`/api/admin/invoices/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    })
-    await loadBiz()
-  }
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="订单与营业"
-        description="预约即订单。今日按 Asia/Shanghai 统计；开票申请由店员标记已开或驳回。"
+        title="预约订单"
+        description="教室预约记录。商品订单与发票已拆至营业菜单。"
       />
+
+      <p className="text-sm text-[var(--muted)]">
+        商品订单请前往 <Link className="text-[var(--primary)] underline" to="/product-orders">商品订单</Link>
+        ，开票请前往 <Link className="text-[var(--primary)] underline" to="/invoices">发票</Link>。
+      </p>
 
       <div className="grid gap-4 stagger sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="今日预约" value={biz?.today_bookings ?? '—'} hint={biz?.utilization_label} />
         <Stat label="本周预约" value={biz?.week_bookings ?? '—'} />
         <Stat label="本周消耗分钟" value={biz?.week_deduct_minutes ?? '—'} />
-        <Stat label="待确认" value={biz?.pending_confirm ?? '—'} hint={biz?.invoice_title || '未设发票抬头'} />
+        <Stat label="待确认" value={biz?.pending_confirm ?? '—'} />
       </div>
-
-      {biz?.invoice_title ? (
-        <p className="text-sm text-[var(--muted)] animate-fade">
-          默认抬头：{biz.display_name} · {biz.invoice_title}
-          {biz.invoice_tax_no ? ` · 税号 ${biz.invoice_tax_no}` : ''}
-        </p>
-      ) : null}
 
       <Toolbar
         q={list.q}
@@ -148,50 +123,6 @@ export function OrdersPage() {
           </tr>
         ))}
       </TableCard>
-
-      <div>
-        <h2 className="mb-2 font-semibold">开票申请</h2>
-        <TableCard
-          headers={
-            <>
-              <th className="px-3 py-2 font-medium">订单</th>
-              <th className="px-3 py-2 font-medium">抬头</th>
-              <th className="px-3 py-2 font-medium">税号</th>
-              <th className="px-3 py-2 font-medium">状态</th>
-              <th className="px-3 py-2 font-medium">操作</th>
-            </>
-          }
-        >
-          {invoices.length === 0 ? (
-            <tr>
-              <td className="px-3 py-3 text-[var(--muted)]" colSpan={5}>
-                暂无申请
-              </td>
-            </tr>
-          ) : (
-            invoices.map((inv) => (
-              <tr key={inv.id} className="border-b border-[var(--border)]/70">
-                <td className="px-3 py-2.5 font-mono text-xs">{inv.order_id}</td>
-                <td className="px-3 py-2.5">{inv.title}</td>
-                <td className="px-3 py-2.5 text-xs">{inv.tax_no || '—'}</td>
-                <td className="px-3 py-2.5">{inv.status}</td>
-                <td className="px-3 py-2.5">
-                  {inv.status === 'requested' ? (
-                    <div className="flex gap-2">
-                      <Button onClick={() => void markInvoice(inv.id, 'issued')}>已开</Button>
-                      <Button variant="outline" onClick={() => void markInvoice(inv.id, 'rejected')}>
-                        驳回
-                      </Button>
-                    </div>
-                  ) : (
-                    <span className="text-xs text-[var(--muted)]">{fmtTime(inv.created_at)}</span>
-                  )}
-                </td>
-              </tr>
-            ))
-          )}
-        </TableCard>
-      </div>
     </div>
   )
 }

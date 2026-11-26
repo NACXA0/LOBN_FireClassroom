@@ -12,25 +12,40 @@
       <image class="ld-logo" src="/logo.png" mode="aspectFill" />
       <view class="ld-name">{{appName}}</view>
 
-      <button
-        class="ld-btn {{agreed ? 'ready' : 'dim'}}"
-        hover-class="button-click"
-        loading="{{busyLate}}"
-        disabled="{{busy}}"
-        bindtap="onLogin"
-      >微信登录</button>
+      <block wx:if="{{!needNickStep}}">
+        <button
+          class="ld-btn {{agreed ? 'ready' : 'dim'}}"
+          hover-class="button-click"
+          loading="{{busyLate}}"
+          disabled="{{busy}}"
+          bindtap="onLogin"
+        >微信登录</button>
 
-      <view class="ld-agree {{shake ? 'shake' : ''}}" bindtap="onToggleAgree">
-        <view class="ld-check {{agreed ? 'on' : ''}}">
-          <text wx:if="{{agreed}}">✓</text>
+        <view class="ld-agree {{shake ? 'shake' : ''}}" bindtap="onToggleAgree">
+          <view class="ld-check {{agreed ? 'on' : ''}}">
+            <text wx:if="{{agreed}}">✓</text>
+          </view>
+          <view class="ld-agree-text">
+            我已阅读并同意
+            <text class="ld-link" catchtap="goTerms">《用户协议》</text>
+            与
+            <text class="ld-link" catchtap="goPrivacy">《隐私政策》</text>
+          </view>
         </view>
-        <view class="ld-agree-text">
-          我已阅读并同意
-          <text class="ld-link" catchtap="goTerms">《用户协议》</text>
-          与
-          <text class="ld-link" catchtap="goPrivacy">《隐私政策》</text>
-        </view>
-      </view>
+      </block>
+
+      <block wx:else>
+        <view class="ld-nick-hint">设置微信昵称作为用户名</view>
+        <input
+          class="ld-nick-input"
+          type="nickname"
+          placeholder="点此使用微信昵称"
+          value="{{nicknameDraft}}"
+          bindblur="onNickInput"
+          bindconfirm="onNickConfirm"
+        />
+        <button class="ld-btn ready" hover-class="button-click" bindtap="onNickConfirm">完成</button>
+      </block>
 
       <view class="form-error" wx:if="{{error}}">{{error}}</view>
     </view>

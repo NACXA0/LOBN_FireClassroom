@@ -21,10 +21,17 @@ App({
     userProfile: null,
     subpackagePreloaded: false
   },
-  onLaunch() {
+  onLaunch(options) {
     const _this = this
     try {
       this.globalData.sysinfo = wx.getSystemInfoSync()
+    } catch (e) {}
+
+    // 邀请码：启动参数或扫码 query
+    try {
+      const q = (options && options.query) || {}
+      const invite = (q.invite || q.invite_code || '').toString().trim().toUpperCase()
+      if (invite) wx.setStorageSync('pendingInviteCode', invite)
     } catch (e) {}
 
     // 配置已在 load() 中按 is_prod 处理 baseUrl / override
@@ -83,7 +90,7 @@ App({
         if (u && u.id) {
           cache.userSet(u.id, 'profile', {
             nickname: u.nickname,
-            avatar_url: u.avatar_url,
+            need_nickname: u.need_nickname,
             face_status: u.face_status
           })
         }

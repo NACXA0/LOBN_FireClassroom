@@ -408,6 +408,40 @@ EOF
   done
 }
 
+admin_console_flag() {
+  echo "$BACKEND_DIR/data/admin_console.enabled"
+}
+
+cmd_admin_console_status() {
+  ensure_dirs
+  local f
+  f="$(admin_console_flag)"
+  if [[ -f "$f" ]]; then
+    local v
+    v="$(tr -d '[:space:]' <"$f" | tr '[:upper:]' '[:lower:]')"
+    case "$v" in
+      0|false|off|no|disabled) echo "管理端开关: 关闭（$f）" ;;
+      *) echo "管理端开关: 开启（$f）" ;;
+    esac
+  else
+    echo "管理端开关: 未写覆盖文件（沿用 config.yaml admin_console_enabled）"
+  fi
+}
+
+cmd_admin_console_set() {
+  ensure_dirs
+  local want="$1"
+  local f
+  f="$(admin_console_flag)"
+  if [[ "$want" == "on" ]]; then
+    printf '1\n' >"$f"
+    echo "已开启管理端 → $f"
+  else
+    printf '0\n' >"$f"
+    echo "已关闭管理端 → $f（前端不可进，/api/admin 接口不可用）"
+  fi
+}
+
 menu_ops() {
   while true; do
     clear_screen
@@ -416,6 +450,9 @@ menu_ops() {
   1) 状态
   2) 日志（跟踪）
   3) 帮助
+  4) 管理端开关状态
+  5) 开启管理端
+  6) 关闭管理端（前后端接口均不可用）
   0) 返回上级
 EOF
     read -r -p "> " c
@@ -423,6 +460,15 @@ EOF
       1) run_action "状态" cmd_status ;;
       2) clear_screen; echo "消防教室 · 日志"; echo "----------------------------------------"; cmd_logs; pause_back ;;
       3) run_action "帮助" cmd_help ;;
+      4) run_action "管理端开关状态" cmd_admin_console_status ;;
+      5) run_action "开启管理端" cmd_admin_console_set on ;;
+      6)
+        if confirm_many "关闭管理端？关闭后不可登录且全部管理接口不可用" 2; then
+          run_action "关闭管理端" cmd_admin_console_set off
+        else
+          echo "已取消"; pause_back
+        fi
+        ;;
       0) return 0 ;;
       *) ;;
     esac
@@ -510,6 +556,18 @@ cmd_dev_rebuild() {
   (cd "$BACKEND_DIR" && uv run python -m scripts.dev_tools rebuild)
 }
 
+cmd_dev_purge_demo() {
+  need_uv
+  ensure_dirs
+  echo "=== 清除示例商品与活动 ==="
+  echo "仅删除标记为示例（is_demo）的商品与活动，不影响真实业务数据。"
+  if [[ "$YES" -eq 1 ]] || { read -r -p "二次确认：清除示例数据? [y/N] " a && [[ "$a" =~ ^[Yy]$ ]]; }; then
+    (cd "$BACKEND_DIR" && uv run python scripts/purge_demo.py)
+  else
+    echo "已取消"
+  fi
+}
+
 menu_dev() {
   while true; do
     clear_screen
@@ -519,6 +577,7 @@ menu_dev() {
   2) 修复数据结构（保留数据；两次确认）
   3) 注入示例数据（二次确认）
   4) 重建数据库（清空全部；三次确认）
+  5) 清除示例商品/活动（二次确认；不上管理端）
   0) 返回上级
 EOF
     read -r -p "> " c
@@ -527,6 +586,7 @@ EOF
       2) run_action "修复数据结构" cmd_dev_fix_schema ;;
       3) run_action "注入示例数据" cmd_dev_seed ;;
       4) run_action "重建数据库" cmd_dev_rebuild ;;
+      5) run_action "清除示例数据" cmd_dev_purge_demo ;;
       0) return 0 ;;
       *) ;;
     esac

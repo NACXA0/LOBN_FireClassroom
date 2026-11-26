@@ -11,11 +11,12 @@ class TokenPair(BaseModel):
 
 class WechatLoginBody(BaseModel):
     code: str
+    invite_code: str = ""
+    nickname: str | None = Field(default=None, max_length=64)
 
 
 class ProfileUpdateBody(BaseModel):
     nickname: str | None = Field(default=None, max_length=64)
-    avatar_url: str | None = Field(default=None, max_length=512)
 
 
 class RefreshBody(BaseModel):
@@ -174,7 +175,12 @@ class SiteSettingsOut(BaseModel):
     service_qr_url: str = ""
     guide_body: str = "[]"
     features_version: int = 1
+    refund_auto_enabled: bool = True
+    refund_fee_percent: float = 0
     updated_at: float = 0
+    # 只读支付环境提示（密钥不回显）
+    pay_simulate: bool = False
+    pay_configured: bool = False
 
 
 class SiteSettingsUpdateBody(BaseModel):
@@ -221,6 +227,8 @@ class SiteSettingsUpdateBody(BaseModel):
     service_qr_url: str | None = Field(default=None, max_length=512)
     guide_body: str | None = None
     features_version: int | None = Field(default=None, ge=1, le=1000000)
+    refund_auto_enabled: bool | None = None
+    refund_fee_percent: float | None = Field(default=None, ge=0, le=100)
 
 
 class TeacherCreateBody(BaseModel):
@@ -251,6 +259,10 @@ class TeacherShiftCreateBody(BaseModel):
     capacity: int | None = Field(default=None, ge=1, le=500)
 
 
+class TeacherShiftPatchBody(BaseModel):
+    capacity: int = Field(ge=1, le=500)
+
+
 class TeacherPresenceBody(BaseModel):
     on_site: bool
 
@@ -264,10 +276,22 @@ class DateOverrideBody(BaseModel):
 
 
 class InvoiceCreateBody(BaseModel):
-    order_id: str
+    order_id: str = ""
+    ref_type: str = "booking"  # booking|product_order
+    ref_id: str = ""
     title: str = Field(min_length=1, max_length=128)
     tax_no: str = Field(default="", max_length=64)
     email: str = Field(default="", max_length=128)
+
+
+class RefundApplyBody(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+class RefundDecideBody(BaseModel):
+    action: str  # approve|reject
+    approved_fen: int | None = None
+    note: str = ""
 
 
 class InvoicePatchBody(BaseModel):
@@ -302,10 +326,26 @@ class GrantMinutesBody(BaseModel):
 
 
 class CouponCreateBody(BaseModel):
-    code: str
     title: str
-    gift_minutes: int = Field(ge=0, le=100000)
+    grant_mode: str = "code"  # code|register|calendar|invite
+    code: str = ""
+    product_id: int | None = None
+    calendar_md: str = ""  # MM-DD，仅 calendar
+    invite_reward_invitee: bool = False
+    invitee_product_id: int | None = None
+    is_demo: bool = False
+    gift_minutes: int = Field(default=0, ge=0, le=100000)  # 遗留
     enabled: bool = True
+
+
+class CouponPatchBody(BaseModel):
+    title: str | None = None
+    grant_mode: str | None = None
+    code: str | None = None
+    product_id: int | None = None
+    calendar_md: str | None = None
+    enabled: bool | None = None
+    gift_minutes: int | None = Field(default=None, ge=0, le=100000)
 
 
 class VoucherCreateBody(BaseModel):

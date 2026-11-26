@@ -25,10 +25,21 @@ class Settings(BaseSettings):
     hmac_cloud_secret: str = "replace-cloud-hmac-b"
     wechat_appid: str = ""
     wechat_secret: str = ""
+    # 微信商户 APIv3（小程序支付）；生产须齐全
+    wechat_mch_id: str = ""
+    wechat_mch_serial_no: str = ""
+    wechat_apiv3_key: str = ""
+    wechat_mch_private_key_path: str = ""  # PEM 私钥路径
+    wechat_notify_base_url: str = ""  # 如 https://api.example.com，回调拼 /api/pay/notify/wechat
+    pay_order_ttl_sec: int = 1800  # 未付关单
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
     default_room_name: str = "消防教室A"
     grant_window_lead_sec: int = 600
     face_staging_ttl_sec: int = 900
+    # 店内 SmartCenter Add-on 基址（店主动连出中继）；空则会话接口 503
+    smartcenter_base_url: str = ""
+    # 与 Add-on cloud_hmac_secret 一致；空则回落 hmac_cloud_secret
+    smartcenter_relay_token: str = ""
     staff_username: str = "admin"
     # pbkdf2_hmac(sha256, password, salt=lobn-staff-v1, 120000).hex()；默认口令 admin123
     staff_password_hash: str = "c00835e11ab55236f06d21e69bab3470606181acb355373004b69c10ee306aaf"
@@ -44,6 +55,16 @@ class Settings(BaseSettings):
     subscribe_tmpl_class_soon: str = ""
     # 公共媒体 ESA/CDN 根（无尾斜杠）；空则客户端回落 API 同源 /uploads
     media_public_base: str = ""
+    # 管理控制台总开关（START.sh 可写 data/admin_console.enabled 覆盖）
+    admin_console_enabled: bool = True
+    # 各身份开启时段：weekdays 1=周一…7=周日；hour_start/hour_end 为 0–23（含）
+    staff_access_windows: dict = Field(
+        default_factory=lambda: {
+            "admin": {"weekdays": [1, 2, 3, 4, 5, 6, 7], "hour_start": 4, "hour_end": 22},
+            "manager": {"weekdays": [1, 2, 3, 4, 5, 6, 7], "hour_start": 4, "hour_end": 22},
+            "ops": {"weekdays": [1, 2, 3, 4, 5, 6, 7], "hour_start": 4, "hour_end": 22},
+        }
+    )
 
     def data_path(self) -> Path:
         p = Path(self.data_dir)
@@ -52,11 +73,26 @@ class Settings(BaseSettings):
         p.mkdir(parents=True, exist_ok=True)
         return p
 
+    def wechat_pay_configured(self) -> bool:
+        return bool(
+            self.wechat_appid
+            and self.wechat_mch_id
+            and self.wechat_mch_serial_no
+            and self.wechat_apiv3_key
+            and self.wechat_mch_private_key_path
+            and self.wechat_notify_base_url
+        )
+
     def validate_boot(self) -> None:
         if self.is_prod and self.simulate_payment:
             raise SystemExit("is_prod=true 时禁止 simulate_payment=true")
         if self.app_env == "production" and self.simulate_payment:
             raise SystemExit("生产环境禁止 simulate_payment=true")
+        if (self.is_prod or self.app_env == "production") and not self.wechat_pay_configured():
+            raise SystemExit(
+                "生产环境须配置微信商户支付："
+                "wechat_appid/mch_id/mch_serial_no/apiv3_key/mch_private_key_path/notify_base_url"
+            )
 
 
 def load_settings() -> Settings:

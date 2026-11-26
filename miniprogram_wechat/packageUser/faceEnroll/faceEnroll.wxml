@@ -1,8 +1,26 @@
 <view class="page page-pad">
   <glass-back title="人脸录入" />
   <view class="sheet">
-    <view class="tip">只用于门禁，云端不长期保存</view>
-    <button class="primary-btn" hover-class="button-click" bindtap="takePhoto">拍照上传</button>
+    <view class="tip">只用于门禁。实时多帧采集，云端不长期保存照片。</view>
+    <camera
+      wx:if="{{cameraReady}}"
+      device-position="front"
+      flash="off"
+      style="width: 100%; height: 360px; border-radius: 12px; overflow: hidden;"
+    />
+    <view class="progress">进度 {{progress}} / {{needed}}</view>
     <view class="form-error" wx:if="{{message}}">{{message}}</view>
+    <button
+      class="primary-btn"
+      hover-class="button-click"
+      bindtap="startSession"
+      disabled="{{capturing}}"
+    >开始采集</button>
+    <button
+      wx:if="{{capturing}}"
+      class="ghost-btn"
+      hover-class="button-click"
+      bindtap="stopSession"
+    >取消</button>
   </view>
 </view>

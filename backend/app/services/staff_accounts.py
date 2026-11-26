@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 import uuid
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -14,6 +14,7 @@ from app.security.staff_auth import (
     is_admin_phone,
     load_principal_for_account,
     normalize_phone,
+    register_staff_session,
     token_for_principal,
 )
 
@@ -35,17 +36,24 @@ def account_public(account: StaffAccount, roles: list[StaffStoreRole] | None = N
 
 
 async def list_accounts(session: AsyncSession) -> list[dict]:
-    rows = await session.exec(select(StaffAccount).order_by(StaffAccount.id))
+    rows = await session.exec(select(StaffAccount).order_by(StaffAccount.id).limit(2000))
     accounts = list(rows.all())
-    out = []
-    for acc in accounts:
-        roles = list(
-            (
-                await session.exec(select(StaffStoreRole).where(StaffStoreRole.account_id == acc.id))
-            ).all()
-        )
-        out.append(account_public(acc, roles))
-    return out
+    if not accounts:
+        return []
+    ids = [int(a.id) for a in accounts if a.id is not None]
+    from sqlmodel import col
+
+    all_roles = list(
+        (
+            await session.exec(
+                select(StaffStoreRole).where(col(StaffStoreRole.account_id).in_(ids)).limit(5000)
+            )
+        ).all()
+    )
+    by_account: dict[int, list[StaffStoreRole]] = {}
+    for r in all_roles:
+        by_account.setdefault(int(r.account_id), []).append(r)
+    return [account_public(acc, by_account.get(int(acc.id or 0), [])) for acc in accounts]
 
 
 async def upsert_account_with_role(
@@ -73,6 +81,22 @@ async def upsert_account_with_role(
         session.add(account)
         await session.flush()
 
+    # 一店一店长：任命店长时清掉该店其他店长角色
+    if role == ROLE_MANAGER:
+        other_managers = list(
+            (
+                await session.exec(
+                    select(StaffStoreRole).where(
+                        StaffStoreRole.store_id == store_id,
+                        StaffStoreRole.role == ROLE_MANAGER,
+                    )
+                )
+            ).all()
+        )
+        for om in other_managers:
+            if om.account_id != account.id:
+                await session.delete(om)
+
     existing = await session.exec(
         select(StaffStoreRole).where(
             StaffStoreRole.account_id == account.id,
@@ -83,8 +107,7 @@ async def upsert_account_with_role(
     if row:
         row.role = role
     else:
-        # 同一店只能有一个身份：若其他账号已占该店该角色槽位——允许多账号？计划：同一店只能有一个身份（一店一店长？）
-        # 「同一店只能有一个身份」指同一微信在同一店只能有一个角色，不是全店只能一人。
+        # 同一人在同一店只能有一个身份（店长或运维）
         session.add(StaffStoreRole(account_id=account.id or 0, store_id=store_id, role=role))
     account.updated_at = time.time()
     await session.commit()
@@ -119,16 +142,22 @@ async def bind_openid_and_login(
     *,
     openid: str,
     phone: str | None = None,
+    request: Request | None = None,
 ) -> tuple[str, dict]:
     """openid 已绑直接登录；未绑则需 phone 且在管理员列表或已许可账号中。"""
     if not openid:
         raise HTTPException(400, "缺少 openid")
 
+    async def _issue(principal):
+        if request is not None:
+            return await register_staff_session(session, principal, request=request)
+        return token_for_principal(principal)
+
     rows = await session.exec(select(StaffAccount).where(StaffAccount.openid == openid))
     account = rows.first()
     if account is not None:
         principal = await load_principal_for_account(session, account)
-        token = token_for_principal(principal)
+        token = await _issue(principal)
         return token, {
             "need_phone": False,
             "actor": principal.actor,
@@ -173,7 +202,7 @@ async def bind_openid_and_login(
     else:
         principal = await load_principal_for_account(session, account)
 
-    token = token_for_principal(principal)
+    token = await _issue(principal)
     return token, {
         "need_phone": False,
         "actor": principal.actor,

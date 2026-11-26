@@ -30,6 +30,12 @@ Page({
   goShop() {
     wx.navigateTo({ url: '/packageShop/shop/shop' })
   },
+  goMyOrders() {
+    wx.navigateTo({ url: '/packageShop/myOrders/myOrders' })
+  },
+  goClaim() {
+    wx.navigateTo({ url: '/packageShop/tuangou/tuangou' })
+  },
   goWifi() {
     wx.navigateTo({ url: '/packageUser/wifi/wifi' })
   },

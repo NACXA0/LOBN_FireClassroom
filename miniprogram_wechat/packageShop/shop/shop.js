@@ -3,8 +3,8 @@ const app = getApp()
 
 Page({
   data: {
-    tip: '一次购买成单。用一次后当天内有效（或按店内小时设置）。',
-    sessionTip: '用一次后当天有效',
+    tip: '一次购买成单。天卡按天计，当日有效（或按店内小时设置）。',
+    sessionTip: '用一天后当天有效',
     subsPrimary: [],
     subsMore: [],
     packsCoursePrimary: [],
@@ -27,11 +27,11 @@ Page({
       (f) => {
         const h = Number(f.session_valid_hours || 0)
         this.setData({
-          sessionTip: h > 0 ? '用一次后 ' + h + ' 小时内有效' : '用一次后当天有效',
+          sessionTip: h > 0 ? '用一天后 ' + h + ' 小时内有效' : '用一天后当天有效',
           tip:
             h > 0
-              ? '一次购买成单。次卡用一次后 ' + h + ' 小时内有效（当天截断）。'
-              : '一次购买成单。次卡用一次后当天内有效。'
+              ? '一次购买成单。天卡按天计，用一天后 ' + h + ' 小时内有效（当天截断）。'
+              : '一次购买成单。天卡按天计，用一天后当天内有效。'
         })
       },
       () => {}
@@ -117,15 +117,41 @@ Page({
         key,
         (data) => {
           if (this._timer) clearTimeout(this._timer)
-          this.setData({ busy: false, loadingLate: false })
-          if (data && data.status === 'paid') {
-            wx.showToast({
-              title: data.message || '已购买',
-              icon: 'none'
-            })
-          } else {
-            this.setData({ formError: (data && data.message) || '待支付' })
+          const finishOk = (msg) => {
+            this.setData({ busy: false, loadingLate: false })
+            wx.showToast({ title: msg || '已购买', icon: 'none' })
           }
+          const finishFail = (msg) => {
+            this.setData({ busy: false, loadingLate: false, formError: msg || '购买失败' })
+          }
+          if (data && data.status === 'paid') {
+            finishOk(data.message)
+            return
+          }
+          if (data && data.need_pay && data.pay && data.pay.pay_params) {
+            bridge.requestPaymentParams(
+              data.pay.pay_params,
+              () => finishOk(data.message || '支付成功'),
+              (err) => finishFail((err && err.errMsg) || '支付取消')
+            )
+            return
+          }
+          if (data && data.id && data.pay_status === 'unpaid') {
+            bridge.shopPay(
+              data.id,
+              (payData) => {
+                const params = (payData.pay && payData.pay.pay_params) || {}
+                bridge.requestPaymentParams(
+                  params,
+                  () => finishOk('支付成功'),
+                  (err) => finishFail((err && err.errMsg) || '支付取消')
+                )
+              },
+              (err) => finishFail((err && err.detail) || '拉起支付失败')
+            )
+            return
+          }
+          finishFail((data && data.message) || '待支付')
         },
         (err) => {
           if (this._timer) clearTimeout(this._timer)

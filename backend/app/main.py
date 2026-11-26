@@ -23,6 +23,7 @@ from app.routers import (
     grants,
     learn,
     marketing,
+    pay,
     print_api,
     rank,
     rooms,
@@ -32,8 +33,7 @@ from app.routers import (
     timecard,
 )
 from app.services.maintenance import maintenance_loop, run_maintenance_once
-from app.services.marketing import ensure_demo_vouchers
-from app.services.shop import ensure_demo_products
+from app.services.demo_seed import ensure_demo_admin_phones, ensure_demo_bundle
 
 # backend/app/main.py → 仓库根 LOBN_FireClassroom/frontend_admin/dist（与开发目录一致）
 _ADMIN_DIST = Path(__file__).resolve().parents[2] / "frontend_admin" / "dist"
@@ -43,10 +43,10 @@ _ADMIN_DIST = Path(__file__).resolve().parents[2] / "frontend_admin" / "dist"
 async def lifespan(_: FastAPI):
     setup_logging()
     settings.validate_boot()
+    ensure_demo_admin_phones()
     await init_db()
     async with session_factory()() as session:
-        await ensure_demo_products(session)
-        await ensure_demo_vouchers(session)
+        await ensure_demo_bundle(session)
     await run_maintenance_once()
     stop = asyncio.Event()
     task = asyncio.create_task(maintenance_loop(stop), name="lobn_maintenance")
@@ -82,6 +82,7 @@ app.include_router(door_request.router)
 app.include_router(grants.router)
 app.include_router(site.router)
 app.include_router(shop.router)
+app.include_router(pay.router)
 app.include_router(learn.router)
 app.include_router(rank.router)
 app.include_router(print_api.router)

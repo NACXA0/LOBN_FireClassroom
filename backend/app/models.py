@@ -13,8 +13,10 @@ class User(SQLModel, table=True):
     nickname: str = ""
     avatar_url: str = ""
     phone: str = ""  # 保留字段；登录不再采集手机号
-    face_status: str = "none"  # none|pending|accepted|rejected
+    face_status: str = "none"  # none|pending|accepted|verified|rejected
     is_staff_cloud: bool = False
+    invite_code: str = Field(default="", index=True)  # 每人唯一分享码
+    invited_by_user_id: Optional[int] = Field(default=None, index=True)
     created_at: float = Field(default_factory=time.time)
 
 
@@ -64,8 +66,8 @@ class Booking(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(index=True)
     room_id: int = Field(index=True)
-    start_ts: float
-    end_ts: float
+    start_ts: float = Field(index=True)
+    end_ts: float = Field(index=True)
     status: str = Field(default="pending_pay", index=True)  # pending_pay|pending_confirm|booked|active|done|cancelled
     order_id: str = Field(default="", index=True)
     minutes: int = 0
@@ -94,11 +96,32 @@ class LedgerEntry(SQLModel, table=True):
 
 
 class Coupon(SQLModel, table=True):
+    """活动（对外称 Campaign）：券码/注册/节日/邀请赠送；折扣与排行占位。"""
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    code: str = Field(unique=True, index=True)
+    code: str = Field(default="", index=True)
     title: str
-    gift_minutes: int = 0
+    gift_minutes: int = 0  # 遗留
+    product_id: Optional[int] = Field(default=None, index=True)
+    # code|register|calendar|invite；预留 discount|rank_reward
+    grant_mode: str = Field(default="code", index=True)
+    calendar_md: str = ""
+    last_granted_day: str = ""
+    # invite：是否同时发给被邀请人（邀请人始终按 product_id 发）
+    invite_reward_invitee: bool = False
+    invitee_product_id: Optional[int] = Field(default=None, index=True)
+    is_demo: bool = False
     enabled: bool = True
+
+
+class InviteEvent(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    inviter_user_id: int = Field(index=True)
+    invitee_user_id: int = Field(index=True, unique=True)
+    invite_code: str = ""
+    inviter_rewarded: bool = False
+    invitee_rewarded: bool = False
+    created_at: float = Field(default_factory=time.time, index=True)
 
 
 class UserCoupon(SQLModel, table=True):
@@ -221,6 +244,9 @@ class SiteSettings(SQLModel, table=True):
         '{"title":"停车场","body":"门店旁有地面停车位，满位请停路边划线位。","image_url":"","latitude":0,"longitude":0,"location_name":""}]'
     )
     features_version: int = 1
+    # 营业 / 退款
+    refund_auto_enabled: bool = True
+    refund_fee_percent: float = 0.0  # 0–100
     updated_at: float = Field(default_factory=time.time)
 
 
@@ -237,6 +263,7 @@ class Product(SQLModel, table=True):
     course_ids: str = "[]"  # JSON int[]；空数组=全部课程（仅 course_pack）
     store_ids: str = "[]"  # JSON int[]；空=全部门店可用
     enabled: bool = True
+    is_demo: bool = False
     sort_order: int = 0
     created_at: float = Field(default_factory=time.time)
 
@@ -246,12 +273,53 @@ class ProductOrder(SQLModel, table=True):
     user_id: int = Field(index=True)
     product_id: int = Field(index=True)
     amount_fen: int = 0
-    status: str = Field(default="pending_pay", index=True)  # pending_pay|paid|cancelled|voided
+    refunded_fen: int = 0
+    status: str = Field(default="pending_pay", index=True)
+    # pending_pay|paid|cancelled|voided|refunding|refunded|partial_refunded
+    pay_status: str = Field(default="unpaid", index=True)
+    # unpaid|paying|paid|closed|refunding|refunded|partial_refunded
     idempotency_key: str = Field(index=True, unique=True)
-    source: str = "shop"  # shop|voucher
+    source: str = "shop"  # shop|admin|campaign|voucher(历史)
     voucher_id: Optional[int] = None
+    snapshot_json: str = "{}"
+    wx_out_trade_no: str = Field(default="", index=True)
+    wx_transaction_id: str = ""
+    entitlement_granted: bool = False
     created_at: float = Field(default_factory=time.time, index=True)
     paid_at: float = 0.0
+    closed_at: float = 0.0
+
+
+class PaymentAttempt(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    order_id: int = Field(index=True)
+    out_trade_no: str = Field(index=True, unique=True)
+    prepay_id: str = ""
+    status: str = Field(default="created", index=True)  # created|prepay|paid|failed|closed
+    channel: str = "wechat"  # wechat|simulate
+    error: str = ""
+    created_at: float = Field(default_factory=time.time, index=True)
+    updated_at: float = Field(default_factory=time.time)
+
+
+class RefundRequest(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    order_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    reason: str = ""
+    requested_fen: int = 0
+    approved_fen: int = 0
+    fee_rate_bp: int = 0  # 基点，100=1%
+    status: str = Field(default="requested", index=True)
+    # requested|approved|rejected|refunding|refunded|failed
+    mode: str = "auto"  # auto|manual
+    staff_note: str = ""
+    staff_actor: str = ""
+    out_refund_no: str = Field(default="", index=True)
+    wx_refund_id: str = ""
+    error: str = ""
+    created_at: float = Field(default_factory=time.time, index=True)
+    updated_at: float = Field(default_factory=time.time)
 
 
 class Entitlement(SQLModel, table=True):
@@ -470,7 +538,9 @@ class DateOverride(SQLModel, table=True):
 
 class InvoiceRequest(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-    order_id: str = Field(index=True)
+    order_id: str = Field(index=True)  # 兼容：booking.order_id 或 product_order id 字符串
+    ref_type: str = Field(default="booking", index=True)  # booking|product_order
+    ref_id: str = Field(default="", index=True)
     user_id: int = Field(index=True)
     title: str = ""
     tax_no: str = ""
@@ -541,6 +611,67 @@ class RefreshToken(SQLModel, table=True):
     user_id: int = Field(index=True)
     expires_at: float = Field(index=True)
     revoked: bool = False
+
+
+class StaffSession(SQLModel, table=True):
+    """管理端会话：可撤销；敏感运维可踢下线。"""
+
+    jti: str = Field(primary_key=True)
+    account_id: Optional[int] = Field(default=None, index=True)
+    actor: str = Field(default="", index=True)
+    role_key: str = Field(default="ops", index=True)
+    created_at: float = Field(default_factory=time.time, index=True)
+    expires_at: float = Field(index=True)
+    revoked: bool = Field(default=False, index=True)
+    user_agent: str = ""
+    ip: str = ""
+    last_seen_at: float = Field(default_factory=time.time)
+
+
+class StaffPrivateNote(SQLModel, table=True):
+    """店员私人备注：仅作者本人可见。"""
+
+    __table_args__ = (
+        UniqueConstraint("author_key", "subject_type", "subject_id", name="uq_staff_private_note"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    author_key: str = Field(index=True)  # phone / openid / legacy:username
+    subject_type: str = Field(index=True)  # user|teacher|staff
+    subject_id: int = Field(index=True)
+    body: str = ""
+    updated_at: float = Field(default_factory=time.time)
+
+
+class StaffPersonalTag(SQLModel, table=True):
+    """店员个人标签定义：仅作者可见。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    author_key: str = Field(index=True)
+    label: str = Field(max_length=24)
+    color: str = Field(default="#1a6b5c", max_length=16)
+    created_at: float = Field(default_factory=time.time)
+
+
+class StaffPersonalTagLink(SQLModel, table=True):
+    """个人标签挂到业务对象上。"""
+
+    __table_args__ = (
+        UniqueConstraint(
+            "author_key",
+            "tag_id",
+            "subject_type",
+            "subject_id",
+            name="uq_staff_personal_tag_link",
+        ),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    author_key: str = Field(index=True)
+    tag_id: int = Field(index=True)
+    subject_type: str = Field(index=True)  # user|teacher|staff|order|product|campaign|invoice|store
+    subject_id: int = Field(index=True)
+    created_at: float = Field(default_factory=time.time)
 
 
 class SensorAlert(SQLModel, table=True):

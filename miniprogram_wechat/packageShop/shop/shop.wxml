@@ -1,5 +1,5 @@
 <view class="page page-pad">
-  <glass-back title="订阅与次卡" />
+  <glass-back title="订阅与天卡" />
   <view class="meta tip-block">{{tip}}</view>
 
   <view class="section" wx:if="{{subsPrimary.length}}">订阅</view>
@@ -92,7 +92,7 @@
     </view>
   </block>
 
-  <view class="section" wx:if="{{packsPrimary.length || packsMore.length}}">次卡</view>
+  <view class="section" wx:if="{{packsPrimary.length || packsMore.length}}">天卡</view>
   <view
     class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
     wx:for="{{packsPrimary}}"
@@ -104,7 +104,7 @@
     <view class="pkg-row">
       <view class="pkg-info">
         <view class="title">{{item.title}}</view>
-        <view class="meta">{{item.visit_count}} 次 · {{sessionTip}}</view>
+        <view class="meta">{{item.visit_count}} 天 · {{sessionTip}}</view>
         <view
           class="store-hint"
           wx:if="{{item.storesUnavailable}}"
@@ -116,7 +116,7 @@
     </view>
   </view>
   <view class="text-link more-link" wx:if="{{packsMore.length}}" bindtap="toggleMore" hover-class="row-press">
-    {{showMore ? '收起' : '更多次卡'}}
+    {{showMore ? '收起' : '更多天卡'}}
   </view>
   <block wx:if="{{showMore}}">
     <view
@@ -130,7 +130,7 @@
       <view class="pkg-row">
         <view class="pkg-info">
           <view class="title">{{item.title}}</view>
-          <view class="meta">{{item.visit_count}} 次</view>
+          <view class="meta">{{item.visit_count}} 天</view>
         </view>
         <view class="price">¥{{item.priceYuan}}</view>
       </view>
