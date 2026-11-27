@@ -2,7 +2,7 @@
   <glass-back title="设置" />
   <view class="sheet">
     <view class="ui-row" bindtap="goOrders" hover-class="row-press"><text>我的预约</text><text class="ui-chevron">›</text></view>
-    <view class="ui-row" bindtap="goShop" hover-class="row-press"><text>购买次卡/订阅</text><text class="ui-chevron">›</text></view>
+    <view class="ui-row" bindtap="goShop" hover-class="row-press"><text>套餐与订阅</text><text class="ui-chevron">›</text></view>
     <view class="ui-row" bindtap="goMyOrders" hover-class="row-press"><text>商品订单与退款</text><text class="ui-chevron">›</text></view>
     <view class="ui-row" bindtap="goClaim" hover-class="row-press"><text>活动券码领取</text><text class="ui-chevron">›</text></view>
     <view class="ui-row" wx:if="{{showWifi}}" bindtap="goWifi" hover-class="row-press"><text>Wi-Fi</text><text class="ui-chevron">›</text></view>

@@ -9,6 +9,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.config import settings
 from app.models import Room, SiteSettings, Store
+from app.services import door_policy as door_pol
 from app.services import site_settings as settings_svc
 from app.services.classroom import get_primary_room, room_public_dict
 
@@ -58,6 +59,20 @@ def short_address(store: Store) -> str:
     return full if len(full) <= 12 else full[:12] + "…"
 
 
+def _door_fields(store: Store) -> dict:
+    return {
+        "has_gate": bool(store.has_gate),
+        "has_inner": bool(store.has_inner),
+        "gate_tap": bool(getattr(store, "gate_tap", True)),
+        "gate_sense": bool(getattr(store, "gate_sense", False)),
+        "gate_op": door_pol._norm_op(getattr(store, "gate_op", "or")),
+        "inner_tap": bool(getattr(store, "inner_tap", False)),
+        "inner_sense": bool(getattr(store, "inner_sense", True)),
+        "inner_op": door_pol._norm_op(getattr(store, "inner_op", "or")),
+        "door_policy": door_pol.store_door_policy(store),
+    }
+
+
 def store_public(store: Store, *, current_id: int | None = None) -> dict:
     lat = float(store.latitude or 0)
     lng = float(store.longitude or 0)
@@ -70,8 +85,7 @@ def store_public(store: Store, *, current_id: int | None = None) -> dict:
         "latitude": lat,
         "longitude": lng,
         "has_location": abs(lat) > 1e-6 or abs(lng) > 1e-6,
-        "has_gate": bool(store.has_gate),
-        "has_inner": bool(store.has_inner),
+        **_door_fields(store),
         "service_qr_url": (store.service_qr_url or "").strip(),
         "enabled": bool(store.enabled),
         "sort_order": store.sort_order,
@@ -106,8 +120,7 @@ def features_for_store(store: Store, cfg: SiteSettings) -> dict:
         "latitude": float(store.latitude or 0),
         "longitude": float(store.longitude or 0),
         "service_qr_url": (store.service_qr_url or "").strip(),
-        "has_gate": bool(store.has_gate),
-        "has_inner": bool(store.has_inner),
+        **_door_fields(store),
         "room_id": store.room_id,
         "wifi": {
             "ssid": ssid,
@@ -204,6 +217,7 @@ async def ensure_default_store(session: AsyncSession) -> Store:
         enabled=True,
         sort_order=0,
     )
+    door_pol.apply_defaults_from_site(store, cfg)
     session.add(store)
     await session.commit()
     await session.refresh(store)
@@ -226,6 +240,12 @@ async def create_store(session: AsyncSession, data: dict) -> Store:
         service_qr_url=data.get("service_qr_url") or "",
         has_gate=bool(data.get("has_gate", True)),
         has_inner=bool(data.get("has_inner", True)),
+        gate_tap=bool(data.get("gate_tap", True)),
+        gate_sense=bool(data.get("gate_sense", False)),
+        gate_op=door_pol._norm_op(data.get("gate_op")),
+        inner_tap=bool(data.get("inner_tap", False)),
+        inner_sense=bool(data.get("inner_sense", True)),
+        inner_op=door_pol._norm_op(data.get("inner_op")),
         wifi_ssid=data.get("wifi_ssid") or "",
         wifi_password=data.get("wifi_password") or "",
         wifi_connect_enabled=bool(data.get("wifi_connect_enabled", False)),
@@ -246,14 +266,19 @@ async def update_store(session: AsyncSession, store_id: int, data: dict) -> Stor
     store = await session.get(Store, store_id)
     if store is None:
         raise HTTPException(404, "门店不存在")
+    door_patch = door_pol.parse_door_patch(data)
     for k, v in data.items():
         if k == "hmac_secret":
             # 允许显式清空；None 表示不改
             if v is not None:
                 store.hmac_secret = str(v).strip()
             continue
+        if k in door_patch:
+            continue
         if v is not None and hasattr(store, k) and k not in ("id", "room_id", "created_at"):
             setattr(store, k, v)
+    for k, v in door_patch.items():
+        setattr(store, k, v)
     # 同步 Room 名
     if "name" in data and data["name"]:
         room = await session.get(Room, store.room_id)
@@ -264,10 +289,28 @@ async def update_store(session: AsyncSession, store_id: int, data: dict) -> Stor
     return store
 
 
-async def door_payload(session: AsyncSession, store_id: int | None) -> dict:
+async def door_payload(
+    session: AsyncSession,
+    store_id: int | None,
+    *,
+    user_id: int | None = None,
+) -> dict:
     store, room = await get_store_room(session, store_id)
     d = room_public_dict(room)
     d["store_id"] = store.id
-    d["has_gate"] = bool(store.has_gate)
-    d["has_inner"] = bool(store.has_inner)
+    d.update(_door_fields(store))
+    policy = d["door_policy"]
+    seen = {"gate": False, "inner": False, "gate_at": None, "inner_at": None}
+    if user_id:
+        for tgt in ("gate", "inner"):
+            cfg = policy[tgt]
+            if not cfg.get("and_mode"):
+                continue
+            hit = await door_pol.recent_sighting(
+                session, store_id=store.id or 1, target=tgt, user_id=int(user_id)
+            )
+            if hit:
+                seen[tgt] = True
+                seen[f"{tgt}_at"] = hit.seen_at
+    d["seen"] = seen
     return d

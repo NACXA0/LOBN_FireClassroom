@@ -1,29 +1,28 @@
 <view class="page tab-safe">
-  <!-- 原版个人中心：色头 + 身份 -->
   <view class="brand-head">
     <view class="brand-title">我的</view>
     <view class="user-row" bindtap="onHeaderTap" hover-class="row-press">
-      <view class="name-badge">{{isLogin ? ((nickname || '微').slice(0, 1)) : '登'}}</view>
       <view class="u-info">
-        <view class="u-name" wx:if="{{!needNickname}}">{{isLogin ? (nickname || '微信用户') : '点击登录'}}</view>
-        <input
-          wx:if="{{isLogin && needNickname}}"
-          class="u-name-input"
-          type="nickname"
-          placeholder="点此获取微信昵称"
-          value="{{nicknameDraft}}"
-          bindblur="onNicknameBlur"
-          bindconfirm="onNicknameBlur"
-        />
-        <view wx:if="{{isLogin && inviteCode}}" class="u-invite" bindtap="copyInvite">邀请码 {{inviteCode}}</view>
-        <view class="u-sub">{{isLogin ? (needNickname ? '请设置微信昵称作为用户名' : '学习指挥台') : '登录后同步进度'}}</view>
+        <view class="u-name-wrap">
+          <text class="u-name">{{isLogin ? (nickname || '微信用户') : '点击登录'}}</text>
+          <!-- 微信内置昵称能力：透明覆盖，无专门表单步骤 -->
+          <input
+            wx:if="{{isLogin && needNickname}}"
+            class="u-name-ghost"
+            type="nickname"
+            value="{{nicknameDraft}}"
+            bindblur="onNicknameBlur"
+            bindconfirm="onNicknameBlur"
+          />
+        </view>
+        <view wx:if="{{isLogin && inviteCode}}" class="u-invite" catchtap="copyInvite">邀请码 {{inviteCode}}</view>
+        <view class="u-sub">{{isLogin ? '学习指挥台' : '登录后同步进度'}}</view>
       </view>
       <view class="gear" wx:if="{{isLogin}}" catchtap="goSettings" hover-class="gear-press">⚙</view>
     </view>
   </view>
 
   <view class="panel">
-    <!-- 账户数字条：对齐原版 account-box -->
     <view class="account-box" wx:if="{{isLogin}}">
       <view class="account-top">考得怎么样</view>
       <view class="account-bottom">
@@ -61,7 +60,6 @@
       <view class="basis">登录后同步错题与学习时长</view>
     </view>
 
-    <!-- 双色引导条：原版 line-box -->
     <view class="line-box" wx:if="{{isLogin && todayTask}}">
       <view class="line-item primary" bindtap="onPrimary" hover-class="row-press">
         <text class="line-lab">今日</text>
@@ -73,7 +71,6 @@
       </view>
     </view>
 
-    <!-- 常用功能宫格 -->
     <view class="control-box">
       <view class="control-title">常用功能</view>
       <view class="control">

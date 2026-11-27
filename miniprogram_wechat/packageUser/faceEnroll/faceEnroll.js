@@ -66,11 +66,18 @@ Page({
             const hint = data.hint || data.reason || ''
             this.setData({ progress, needed, message: hint })
             if (data.done) {
+              const status = data.face_status || 'accepted'
               this.setData({
                 capturing: false,
                 sessionId: '',
-                message: data.face_status === 'accepted' ? '采集完成，可刷脸开门' : hint,
+                message: status === 'accepted' ? '采集完成，门口可识别' : hint,
               })
+              const app = getApp()
+              if (app && app.globalData) {
+                app.globalData.userProfile = Object.assign({}, app.globalData.userProfile || {}, {
+                  face_status: status
+                })
+              }
               wx.showToast({ title: '完成', icon: 'success' })
               return
             }

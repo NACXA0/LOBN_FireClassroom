@@ -75,6 +75,7 @@ export function TeachersPage() {
   const [capacity, setCapacity] = useState('12')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [creating, setCreating] = useState(false)
+  const [phone, setPhone] = useState('')
   const [name, setName] = useState('')
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<'resident' | 'guest'>('resident')
@@ -189,9 +190,17 @@ export function TeachersPage() {
     try {
       await api('/api/admin/teachers', {
         method: 'POST',
-        body: JSON.stringify({ name: name.trim(), title: title.trim(), kind, featured, enabled: true }),
+        body: JSON.stringify({
+          phone: phone.trim() || undefined,
+          name: name.trim(),
+          title: title.trim(),
+          kind,
+          featured,
+          enabled: true,
+        }),
       })
       setCreating(false)
+      setPhone('')
       setName('')
       setTitle('')
       setFeatured(false)
@@ -517,8 +526,12 @@ export function TeachersPage() {
       <Modal open={creating} onOpenChange={setCreating} title="添加老师">
         <form className="space-y-3" onSubmit={(e) => void createTeacher(e)}>
           <div>
+            <FieldLabel>手机号（绑定全局教师身份）</FieldLabel>
+            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="店长授权必填手机号" />
+          </div>
+          <div>
             <FieldLabel>姓名</FieldLabel>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input value={name} onChange={(e) => setName(e.target.value)} required={!phone.trim()} />
           </div>
           <div>
             <FieldLabel>头衔</FieldLabel>

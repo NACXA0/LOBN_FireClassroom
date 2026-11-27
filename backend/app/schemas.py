@@ -232,7 +232,8 @@ class SiteSettingsUpdateBody(BaseModel):
 
 
 class TeacherCreateBody(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
+    name: str = Field(default="", max_length=64)
+    phone: str = Field(default="", max_length=20)  # 店长按手机号绑定
     title: str = Field(default="", max_length=64)
     avatar_url: str = Field(default="", max_length=512)
     kind: str = Field(default="resident")  # resident|guest
@@ -391,6 +392,12 @@ class StoreCreateBody(BaseModel):
     service_qr_url: str = ""
     has_gate: bool = True
     has_inner: bool = True
+    gate_tap: bool = True
+    gate_sense: bool = False
+    gate_op: str = "or"
+    inner_tap: bool = False
+    inner_sense: bool = True
+    inner_op: str = "or"
     wifi_ssid: str = ""
     wifi_password: str = ""
     wifi_connect_enabled: bool = False
@@ -411,6 +418,12 @@ class StoreUpdateBody(BaseModel):
     service_qr_url: str | None = None
     has_gate: bool | None = None
     has_inner: bool | None = None
+    gate_tap: bool | None = None
+    gate_sense: bool | None = None
+    gate_op: str | None = None
+    inner_tap: bool | None = None
+    inner_sense: bool | None = None
+    inner_op: str | None = None
     wifi_ssid: str | None = None
     wifi_password: str | None = None
     wifi_connect_enabled: bool | None = None
@@ -422,6 +435,12 @@ class StoreUpdateBody(BaseModel):
     sort_order: int | None = None
     # 写入店级 HMAC；传空字符串清除（回退全局密钥）
     hmac_secret: str | None = None
+
+
+class DoorSightingBody(BaseModel):
+    target: str = "gate"  # gate|inner
+    user_id: int = Field(ge=1)
+
 
 
 class ShopOrderBody(BaseModel):

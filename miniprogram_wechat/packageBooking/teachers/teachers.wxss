@@ -51,3 +51,12 @@
 .rem.full {
   color: var(--c-danger);
 }
+.tip {
+  margin-bottom: var(--sp-3);
+  color: var(--c-muted);
+  font-size: var(--fs-sub);
+}
+.n.link {
+  color: var(--c-blue);
+  font-weight: 600;
+}

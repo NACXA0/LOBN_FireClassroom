@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { TableCard, TableEmpty, Toolbar } from '@/components/DataTable'
 import { Button, PageHeader } from '@/components/ui'
 import { api } from '@/lib/api'
+import { formatStaffActor, roleLabel } from '@/lib/labels'
 import { fmtTime } from '@/lib/utils'
 
 type SessionRow = {
@@ -48,11 +49,14 @@ export function SessionsPage() {
   const filtered = items.filter((s) => {
     const needle = q.trim().toLowerCase()
     if (!needle) return true
+    const label = formatStaffActor(s.actor).toLowerCase()
+    const role = roleLabel(s.role_key).toLowerCase()
     return (
+      label.includes(needle) ||
+      role.includes(needle) ||
       s.actor.toLowerCase().includes(needle) ||
       s.role_key.includes(needle) ||
-      s.ip.includes(needle) ||
-      s.jti.includes(needle)
+      s.ip.includes(needle)
     )
   })
 
@@ -78,14 +82,13 @@ export function SessionsPage() {
     <div className="space-y-4">
       <PageHeader
         title="会话管理"
-        description="查看并撤销管理端登录会话。撤销后对应令牌立即失效。"
         actions={
           <Button variant="outline" onClick={() => setRevokeOthers(true)}>
             踢掉其他会话
           </Button>
         }
       />
-      <Toolbar q={q} onQ={setQ} placeholder="账号 / 角色 / IP" onRefresh={() => void load()} refreshing={loading} />
+      <Toolbar q={q} onQ={setQ} placeholder="身份 / IP" onRefresh={() => void load()} refreshing={loading} />
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <TableCard
         headers={
@@ -106,10 +109,10 @@ export function SessionsPage() {
           filtered.map((s) => (
             <tr key={s.jti} className="border-b border-slate-100">
               <td className="px-2 py-2 text-sm">
-                {s.actor}
+                {formatStaffActor(s.actor)}
                 {s.is_self ? <span className="ml-2 text-xs text-[var(--primary)]">当前</span> : null}
               </td>
-              <td className="px-2 py-2 text-sm">{s.role_key}</td>
+              <td className="px-2 py-2 text-sm">{roleLabel(s.role_key)}</td>
               <td className="px-2 py-2 font-mono text-xs">{s.ip || '—'}</td>
               <td className="px-2 py-2 text-xs text-[var(--muted)]">{fmtTime(s.last_seen_at)}</td>
               <td className="px-2 py-2 text-xs text-[var(--muted)]">{fmtTime(s.expires_at)}</td>

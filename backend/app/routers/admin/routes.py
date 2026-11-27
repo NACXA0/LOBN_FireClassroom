@@ -63,7 +63,6 @@ from app.services import alerts as alert_svc
 from app.security.staff_auth import (
     StaffPrincipal,
     current_staff,
-    legacy_admin_principal,
     normalize_phone,
     register_staff_session,
     token_for_principal,
@@ -142,19 +141,22 @@ def _order(col_expr, order: str):
 
 @router.get("/auth-mode")
 async def auth_mode():
-    """公开：登录页能力 + 管理端开关/时段（不鉴权）。"""
+    """公开：登录页能力 + 管理端开关/时段（不鉴权）。界面与生产一致，仅微信扫码。"""
     from app.config import settings
-    from app.services.demo_seed import demo_personas_public
 
     access = access_ctl.access_status_public()
     return {
         "is_prod": bool(settings.is_prod),
-        "staff_username": settings.staff_username,
-        "wx_login": bool(settings.admin_phones) or bool(settings.is_prod),
-        "password_login": (not settings.is_prod) or (not settings.admin_phones),
-        "dev_personas": demo_personas_public() if not settings.is_prod else [],
+        "wx_login": True,
+        "password_login": False,
         **access,
     }
+
+
+@router.post("/dev-login", response_model=StaffTokenOut)
+async def dev_login():
+    """已废弃：禁止无登录进入。"""
+    raise HTTPException(404, "不可用")
 
 
 @router.post("/login", response_model=StaffTokenOut)
@@ -163,62 +165,47 @@ async def login(
     request: Request,
     session: AsyncSession = Depends(get_session),
 ):
+    """生产仅微信扫码。非生产：显式示例账号 / 手机号登录（不签发 legacy）。"""
     from app.config import settings
     from app.services.rate_limit import limit_login
-    from app.services.demo_seed import token_for_demo_persona
+    from app.services.demo_seed import (
+        DEMO_PERSONAS,
+        ensure_demo_staff,
+        ensure_demo_admin_phones,
+    )
+    from app.security.staff_auth import load_principal_for_account
+    from app.models import StaffAccount
+    from sqlmodel import select
 
     access_ctl.assert_console_open()
     limit_login(request, username=(body.username or ""))
-    if settings.is_prod and settings.admin_phones:
-        raise HTTPException(400, "生产环境请使用微信扫码登录")
-    if not settings.is_prod:
-        u = (body.username or "admin").strip()
-        # 正确口令 → legacy 全权限（兼容 pytest / 旧习惯）
-        if u == settings.staff_username and body.password and verify_staff_password(body.password):
-            principal = legacy_admin_principal()
-            token = await register_staff_session(session, principal, request=request)
-            return StaffTokenOut(access_token=token)
-        # 空口令或 persona 名 → 三身份（管理员无店务）
-        try:
-            token = await token_for_demo_persona(session, u or "admin")
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        # demo 令牌含 jti；补登记可撤销会话
-        import jwt as _jwt
+    if settings.is_prod:
+        raise HTTPException(400, "请使用微信扫码登录")
 
-        from app.models import StaffSession
+    ensure_demo_admin_phones()
+    await ensure_demo_staff(session)
 
-        data = _jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
-        role_vals = []
-        for item in data.get("roles") or []:
-            try:
-                role_vals.append(str(item[1]))
-            except (TypeError, IndexError):
-                continue
-        role = "admin" if data.get("adm") else ("manager" if "manager" in role_vals else "ops")
-        access_ctl.assert_access_window(role)
-        jti = str(data.get("jti") or "")
-        if jti and (await session.get(StaffSession, jti)) is None:
-            now = time.time()
-            session.add(
-                StaffSession(
-                    jti=jti,
-                    account_id=data.get("aid"),
-                    actor=str(data.get("phone") or data.get("sub") or ""),
-                    role_key=role,
-                    created_at=now,
-                    expires_at=float(data.get("exp") or (now + 8 * 3600)),
-                    user_agent=(request.headers.get("user-agent") or "")[:240],
-                    ip=(request.client.host if request.client else "")[:64],
-                    last_seen_at=now,
-                )
-            )
-            await session.commit()
-        return StaffTokenOut(access_token=token)
-    if body.username != settings.staff_username or not verify_staff_password(body.password):
-        raise HTTPException(401, "用户名或口令错误")
-    principal = legacy_admin_principal()
+    u = (body.username or "").strip() or "admin"
+    # 配置账号名：有口令则校验后进示例全集；空口令视为点选示例「admin」
+    if u == settings.staff_username:
+        if body.password and not verify_staff_password(body.password):
+            raise HTTPException(401, "用户名或口令错误")
+        u = "admin"
+
+    meta = DEMO_PERSONAS.get(u.lower()) or DEMO_PERSONAS.get(u) or {}
+    phone = normalize_phone(meta.get("phone") or u)
+    acc = (await session.exec(select(StaffAccount).where(StaffAccount.phone == phone))).first()
+    if acc is None:
+        raise HTTPException(400, "账号不存在")
+    try:
+        principal = await load_principal_for_account(session, acc)
+    except HTTPException as exc:
+        raise HTTPException(400, exc.detail) from exc
+    if principal.is_admin:
+        principal.active_store_id = None
+    access_ctl.assert_access_window(access_ctl.role_key_for_principal(principal))
     token = await register_staff_session(session, principal, request=request)
+    await _log(session, principal.actor, "staff_demo_login", detail=u)
     return StaffTokenOut(access_token=token)
 
 
@@ -261,12 +248,31 @@ async def wx_login(
 
 @router.post("/login-ticket")
 async def create_login_ticket(request: Request, session: AsyncSession = Depends(get_session)):
+    """创建登录票据并返回小程序码（扫码进店员登录页，授权手机号匹配身份）。"""
+    import base64
+
+    from app.services import wechat as wechat_svc
     from app.services.rate_limit import limit_login
+    from loguru import logger
 
     access_ctl.assert_console_open()
     limit_login(request)
     ticket = await staff_svc.create_login_ticket(session)
-    return {"ticket_id": ticket.id, "expires_at": ticket.expires_at}
+    qr_png_base64 = ""
+    qr_error = ""
+    try:
+        png = await wechat_svc.get_wxa_code_unlimited(scene=str(ticket.id))
+        qr_png_base64 = base64.b64encode(png).decode("ascii")
+    except Exception as exc:
+        # 对外不暴露配置细节（appid/secret 等）
+        logger.warning("login-ticket 小程序码: {}", exc)
+        qr_error = "暂时无法生成登录码，请稍后重试"
+    return {
+        "ticket_id": ticket.id,
+        "expires_at": ticket.expires_at,
+        "qr_png_base64": qr_png_base64,
+        "qr_error": qr_error,
+    }
 
 
 @router.get("/login-ticket/{ticket_id}")
@@ -281,16 +287,20 @@ async def poll_login_ticket(ticket_id: str, session: AsyncSession = Depends(get_
 async def me(staff: StaffPrincipal = Depends(current_staff)):
     from app.config import settings
 
-    console = "platform" if staff.in_platform_console else "store"
-    acting = (
-        "admin"
-        if staff.in_platform_console
-        else (staff.acting_store_role() or staff.kind)
-    )
+    if staff.in_teacher_console and not staff.can_store_ops() and not staff.in_platform_console:
+        console = "teacher"
+        acting = "teacher"
+    elif staff.in_platform_console:
+        console = "platform"
+        acting = "admin"
+    else:
+        console = "store"
+        acting = staff.acting_store_role() or staff.kind
     is_manager = staff.legacy or staff.is_store_manager()
     return {
         "username": staff.phone or staff.openid or settings.staff_username,
         "actor": staff.actor,
+        "display_name": staff.display_label,
         "role": "staff",
         "staff_role": acting,
         "console": console,
@@ -300,6 +310,8 @@ async def me(staff: StaffPrincipal = Depends(current_staff)):
         "store_ids": staff.store_ids,
         "store_roles": staff.store_roles,
         "active_store_id": staff.active_store_id,
+        "teacher_id": staff.teacher_id,
+        "is_teacher": staff.is_teacher,
         "is_prod": bool(settings.is_prod),
         "can_edit_price": staff.can_edit_price(staff.active_store_id),
         # 平台端：门店开通 + 店长；门店端：本店运维
@@ -859,7 +871,9 @@ async def admins_online(
     now = time.time()
     phones = []
     seen = set()
-    for raw in list(settings.admin_phones or []) + (["13800000001"] if not settings.is_prod else []):
+    for raw in list(settings.admin_phones or []) + (
+        ["13000000001", "13800000001"] if not settings.is_prod else []
+    ):
         p = normalize_phone(raw)
         if not p or p in seen:
             continue
@@ -881,6 +895,8 @@ async def admins_online(
             )
         ).all()
     )
+    from app.security.staff_auth import format_actor_display, mask_phone
+
     online_by_phone: dict[str, dict] = {}
     for r in rows:
         # actor 形如 phone:admin:store=*
@@ -891,6 +907,8 @@ async def admins_online(
         if phone and phone not in online_by_phone:
             online_by_phone[phone] = {
                 "phone": phone if phone != "legacy" else "",
+                "phone_mask": mask_phone(phone) if phone != "legacy" else "",
+                "label": format_actor_display(r.actor or ""),
                 "actor": r.actor,
                 "last_seen_at": r.last_seen_at,
                 "ip": r.ip,
@@ -903,19 +921,21 @@ async def admins_online(
         configured.append(
             {
                 "phone": p,
+                "phone_mask": mask_phone(p),
+                "label": f"管理员 · {mask_phone(p)}",
                 "online": hit is not None,
                 "last_seen_at": hit["last_seen_at"] if hit else None,
                 "ip": hit["ip"] if hit else "",
                 "is_self": bool(hit and hit.get("is_self")),
             }
         )
-    # 会话里有、但不在配置列表的管理员（如 legacy）
-    extras = list(online_by_phone.values())
+    # 会话里有、但不在配置列表的管理员（排除已废弃的 legacy）
+    extras = [x for x in online_by_phone.values() if x.get("phone")]
     return {
         "configured": configured,
         "online_extra": extras,
         "online_count": sum(1 for c in configured if c["online"]) + len(extras),
-        "concurrency_note": "允许多管理员并行；同一配置后写覆盖先写，不做互斥锁。",
+        "concurrency_note": "",
     }
 
 
@@ -2638,9 +2658,29 @@ def _teacher_admin_dict(t: Teacher, presence: TeacherPresence | None = None) -> 
 @router.get("/teachers")
 async def admin_list_teachers(
     session: AsyncSession = Depends(get_session),
-    _: StaffPrincipal = Depends(store_ops_staff),
+    staff: StaffPrincipal = Depends(store_ops_staff),
 ):
-    rows = (await session.exec(select(Teacher).order_by(Teacher.id))).all()
+    from app.models import TeacherStoreBind
+
+    sid = staff.active_store_id
+    if sid:
+        binds = (
+            await session.exec(select(TeacherStoreBind).where(TeacherStoreBind.store_id == int(sid)))
+        ).all()
+        ids = [b.teacher_id for b in binds]
+        from sqlmodel import col
+
+        rows = (
+            (
+                await session.exec(
+                    select(Teacher).where(col(Teacher.id).in_(ids)).order_by(Teacher.id)
+                )
+            ).all()
+            if ids
+            else []
+        )
+    else:
+        rows = (await session.exec(select(Teacher).order_by(Teacher.id))).all()
     presence_map = {
         p.teacher_id: p
         for p in (await session.exec(select(TeacherPresence))).all()
@@ -2652,23 +2692,73 @@ async def admin_list_teachers(
 async def admin_create_teacher(
     body: TeacherCreateBody,
     session: AsyncSession = Depends(get_session),
-    staff: str = Depends(store_ops_staff),
+    staff: StaffPrincipal = Depends(store_ops_staff),
 ):
+    from app.services import teacher_bind as tb
+
+    sid = staff.active_store_id
+    if not sid:
+        raise HTTPException(400, "请先进入门店")
+    phone = (body.phone or "").strip()
+    if phone:
+        if not staff.is_store_manager() and not staff.legacy:
+            raise HTTPException(403, "仅店长可绑定教师")
+        t = await tb.bind_phone_to_store(
+            session, phone=phone, store_id=int(sid), name=body.name or ""
+        )
+        if body.title:
+            t.title = body.title.strip()
+        if body.bio:
+            t.bio = body.bio.strip()
+        session.add(t)
+        await session.commit()
+        await session.refresh(t)
+        await _log(
+            session, staff.actor, "teacher_bind", detail=t.phone, ref_type="teacher", ref_id=str(t.id)
+        )
+        return _teacher_admin_dict(t)
     kind = body.kind if body.kind in ("resident", "guest") else "resident"
+    name = (body.name or "").strip()
+    if not name:
+        raise HTTPException(400, "请填写手机号或姓名")
     t = Teacher(
-        name=body.name.strip(),
+        name=name,
         title=body.title.strip(),
         avatar_url=body.avatar_url.strip(),
         kind=kind,
         bio=body.bio.strip(),
         featured=body.featured,
         enabled=body.enabled,
+        school_id=int(sid),
+        status="active",
     )
     session.add(t)
+    await session.flush()
+    from app.models import TeacherStoreBind
+
+    session.add(TeacherStoreBind(teacher_id=int(t.id or 0), store_id=int(sid)))
     await session.commit()
     await session.refresh(t)
     await _log(session, staff.actor, "teacher_create", detail=t.name, ref_type="teacher", ref_id=str(t.id))
     return _teacher_admin_dict(t)
+
+
+@router.delete("/teachers/{teacher_id}/bind")
+async def admin_unbind_teacher(
+    teacher_id: int,
+    session: AsyncSession = Depends(get_session),
+    staff: StaffPrincipal = Depends(store_ops_staff),
+):
+    from app.services import teacher_bind as tb
+
+    if not staff.is_store_manager() and not staff.legacy:
+        raise HTTPException(403, "仅店长可解绑教师")
+    sid = staff.active_store_id
+    if not sid:
+        raise HTTPException(400, "请先进入门店")
+    await tb.unbind_store(session, teacher_id=teacher_id, store_id=int(sid))
+    await _log(session, staff.actor, "teacher_unbind", ref_type="teacher", ref_id=str(teacher_id))
+    return {"ok": True}
 
 
 @router.patch("/teachers/{teacher_id}")

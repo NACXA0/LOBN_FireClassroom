@@ -1,7 +1,8 @@
 export type Settings = {
-  button_open_enabled: boolean
-  face_auto_open: boolean
-  require_face_to_open: boolean
+  /** @deprecated 权威在门店 door_policy；接口仍回显兼容 */
+  button_open_enabled?: boolean
+  face_auto_open?: boolean
+  require_face_to_open?: boolean
   grant_window_lead_sec: number
   open_minute_start: number
   open_minute_end: number

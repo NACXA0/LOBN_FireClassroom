@@ -1,5 +1,6 @@
 import { FilterSelect, Pager, SortTh, TableCard, TableEmpty, Toolbar } from '@/components/DataTable'
 import { usePagedList } from '@/hooks/usePagedList'
+import { doorRequestStatusLabel, formatStaffActor } from '@/lib/labels'
 import { fmtTime } from '@/lib/utils'
 import { PageHeader } from '@/components/ui'
 
@@ -52,7 +53,7 @@ export function ActivityPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="通知日志" description="管理事件与开门请求。" />
+      <PageHeader title="通知日志" />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
@@ -94,9 +95,8 @@ export function ActivityPage() {
                 <td className="px-2 py-2 text-xs text-[var(--muted)] whitespace-nowrap">{fmtTime(e.ts)}</td>
                 <td className="px-2 py-2 font-medium">{actionLabel[e.action] || e.action}</td>
                 <td className="px-2 py-2 text-xs text-[var(--muted)]">
-                  {e.actor}
+                  {formatStaffActor(e.actor)}
                   {e.detail ? ` · ${e.detail}` : ''}
-                  {e.ref_id ? ` · ${e.ref_type}:${e.ref_id}` : ''}
                 </td>
               </tr>
             ))}
@@ -114,7 +114,7 @@ export function ActivityPage() {
               doors.setQ(v)
               doors.setPage(1)
             }}
-            placeholder="grant / 学员"
+            placeholder="授权号 / 学员"
             onRefresh={() => void doors.reload()}
             refreshing={doors.loading}
           >
@@ -123,10 +123,10 @@ export function ActivityPage() {
               onChange={(e) => doors.setFilter('status', e.target.value)}
             >
               <option value="">全部状态</option>
-              <option value="pending">pending</option>
-              <option value="consumed">consumed</option>
-              <option value="expired">expired</option>
-              <option value="cancelled">cancelled</option>
+              <option value="pending">待用</option>
+              <option value="consumed">已用</option>
+              <option value="expired">已过期</option>
+              <option value="cancelled">已取消</option>
             </FilterSelect>
           </Toolbar>
           <TableCard
@@ -148,7 +148,7 @@ export function ActivityPage() {
                   <div className="text-[var(--muted)]">学员 {d.user_id}</div>
                 </td>
                 <td className="px-2 py-2 text-xs">
-                  {d.status}
+                  {doorRequestStatusLabel(d.status)}
                   {d.result ? ` · ${resultLabel[d.result] || d.result}` : ''}
                 </td>
                 <td className="px-2 py-2 text-xs text-[var(--muted)]">

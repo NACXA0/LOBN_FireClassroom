@@ -1,0 +1,29 @@
+<view class="page page-pad">
+  <glass-back title="课件" />
+  <view class="net-fail" wx:if="{{error}}" bindtap="load">网络不太顺畅，点击刷新</view>
+
+  <block wx:else>
+    <view class="meta tip" wx:if="{{onsite}}">到店可见内容已解锁</view>
+    <view class="meta tip" wx:elif="{{!loading}}">大厅公开课件可直接查看；到店后可见更多</view>
+
+    <view class="empty-block" wx:if="{{!loading && empty}}">
+      <view class="empty-title">本店暂无课件</view>
+    </view>
+
+    <view
+      class="sheet session-row"
+      wx:for="{{items}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onItem"
+      hover-class="row-press"
+    >
+      <view class="session-main">
+        <view class="session-title">{{item.title}}</view>
+        <view class="session-meta" wx:if="{{item.favorited}}">已收藏</view>
+      </view>
+      <text class="ui-chevron">›</text>
+    </view>
+  </block>
+  <login-drawer />
+</view>

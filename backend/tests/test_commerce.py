@@ -1,6 +1,6 @@
 import pytest
 
-from tests.helpers_shop import buy_visits, staff_token
+from tests.helpers_shop import buy_visits, staff_token, store_path
 
 
 @pytest.mark.asyncio
@@ -9,7 +9,7 @@ async def test_order_snapshot_survives_product_edit(client):
     h = {"Authorization": f"Bearer {token}"}
     staff = {"Authorization": f"Bearer {await staff_token(client)}"}
     created = await client.post(
-        "/api/admin/products",
+        store_path("/api/admin/products"),
         headers=staff,
         json={
             "kind": "session_pack",
@@ -34,7 +34,7 @@ async def test_order_snapshot_survives_product_edit(client):
     assert body["snapshot"]["visit_count"] == 3
 
     patched = await client.patch(
-        f"/api/admin/products/{pid}",
+        store_path(f"/api/admin/products/{pid}"),
         headers=staff,
         json={"title": "改名后", "visit_count": 9, "price_fen": 99900},
     )
@@ -56,7 +56,7 @@ async def test_refund_auto_ratio(client):
         json={"refund_auto_enabled": True, "refund_fee_percent": 0},
     )
     created = await client.post(
-        "/api/admin/products",
+        store_path("/api/admin/products"),
         headers=staff,
         json={
             "kind": "session_pack",

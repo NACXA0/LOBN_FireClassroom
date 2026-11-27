@@ -2,7 +2,7 @@
   <shell-nav title="教室" />
   <view class="body">
     <!-- 现场：仿原版房间列表卡 -->
-    <view class="room-card" wx:if="{{featured}}" bindtap="goTeachers" hover-class="row-press">
+    <view class="room-card" wx:if="{{featured}}" bindtap="goTeacher" data-id="{{featured.id}}" hover-class="row-press">
       <view class="room-top">
         <view class="room-left">
           <image class="room-img" src="{{featured.avatar_url || '/logo.png'}}" mode="aspectFill" />
@@ -32,7 +32,8 @@
         class="room-card hero-card"
         wx:for="{{onSite}}"
         wx:key="id"
-        bindtap="goTeachers"
+        data-id="{{item.id}}"
+        bindtap="goTeacher"
         hover-class="row-press"
       >
         <image class="av" src="{{item.avatar_url || '/logo.png'}}" mode="aspectFill" />
@@ -49,7 +50,7 @@
         </view>
         <view class="room-right">
           <view class="room-name" wx:if="{{nextLabel}}">{{nextLabel}}</view>
-          <view class="room-name muted" wx:else>暂无在场老师</view>
+          <view class="room-name muted" wx:else>本店暂无在场老师</view>
           <view class="tags">
             <view class="tag">查看排班</view>
             <view class="tag">{{peopleLabel}}</view>
@@ -93,6 +94,7 @@
       </view>
 
       <view class="deal-actions">
+        <view class="deal-link" bindtap="goHandouts" hover-class="row-press">课件 ›</view>
         <view
           class="deal-link"
           wx:if="{{!impulse && !canCheckIn}}"

@@ -81,20 +81,93 @@ function requestInvoice(orderId, title, taxNo, email, success, fail) {
 }
 
 function createBooking(startTs, endTs, roomId, success, fail, acceptedSubscribeKeys) {
-  const sid = storeCtx.getSelectedId()
+  // 教室自助预约已下线（410）→ 引导约课
   http.request(
     '/api/bookings',
     '',
     'POST',
     {
       room_id: roomId || 1,
-      store_id: sid || null,
+      store_id: storeCtx.getSelectedId() || null,
       start_ts: startTs,
       end_ts: endTs,
       accepted_subscribe_keys: acceptedSubscribeKeys || []
     },
     authHeader(),
     '提交预约',
+    success,
+    fail
+  )
+}
+
+function listCourseSessions(success, fail) {
+  http.request('/api/course-sessions' + storeQs(), '', 'GET', {}, '', '', success, fail)
+}
+
+function getCourseSession(id, success, fail) {
+  http.request('/api/course-sessions/' + id, '', 'GET', {}, '', '', success, fail)
+}
+
+function enrollCourseSession(id, success, fail) {
+  http.request(
+    '/api/course-sessions/' + id + '/enroll',
+    '',
+    'POST',
+    {},
+    authHeader(),
+    '报名中',
+    success,
+    fail
+  )
+}
+
+function getTeacher(id, success, fail) {
+  http.request('/api/teachers/' + id, '', 'GET', {}, '', '', success, fail)
+}
+
+function listHandouts(success, fail) {
+  http.request('/api/handouts' + storeQs(), '', 'GET', {}, authHeader(), '', success, fail)
+}
+
+function getHandout(id, token, success, fail) {
+  const extra = token ? 'token=' + encodeURIComponent(token) : ''
+  http.request(
+    '/api/handouts/' + id + storeQs(extra),
+    '',
+    'GET',
+    {},
+    authHeader(),
+    '',
+    success,
+    fail
+  )
+}
+
+function openChatThread(payload, success, fail) {
+  http.request('/api/chat/threads', '', 'POST', payload || {}, authHeader(), '', success, fail)
+}
+
+function listChatMessages(threadId, success, fail) {
+  http.request(
+    '/api/chat/threads/' + threadId + '/messages',
+    '',
+    'GET',
+    {},
+    authHeader(),
+    '',
+    success,
+    fail
+  )
+}
+
+function postChatMessage(threadId, body, success, fail) {
+  http.request(
+    '/api/chat/threads/' + threadId + '/messages',
+    '',
+    'POST',
+    { body: body || '' },
+    authHeader(),
+    '',
     success,
     fail
   )
@@ -405,6 +478,15 @@ module.exports = {
   listBookings,
   createBooking,
   cancelBooking,
+  listCourseSessions,
+  getCourseSession,
+  enrollCourseSession,
+  getTeacher,
+  listHandouts,
+  getHandout,
+  openChatThread,
+  listChatMessages,
+  postChatMessage,
   requestDoorOpen,
   requestInvoice,
   siteFeatures,

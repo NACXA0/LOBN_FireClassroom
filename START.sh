@@ -200,6 +200,12 @@ cmd_dev() {
     cmd_stop
   fi
 
+  # 管理端 UI 与生产一致：仅微信扫码。联调可用 POST /api/admin/login（界面不展示）。
+  if grep -qE '^[[:space:]]*is_prod:[[:space:]]*true' "$BACKEND_DIR/config.yaml" 2>/dev/null; then
+    echo "[WARN] config.yaml 中 is_prod: true — 仅微信扫码登录"
+  else
+    echo "管理端登录：微信扫码（与生产一致）；联调可 API 登录示例账号"
+  fi
   echo "开发模式：后端 :${port} + Vite :5173/admin/"
   echo "浏览器打开 http://127.0.0.1:5173/admin/ （API 代理到后端）"
   echo "小程序：微信开发者工具打开 miniprogram_wechat/"

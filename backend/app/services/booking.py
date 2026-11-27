@@ -38,6 +38,8 @@ async def create_booking(
     *,
     accepted_subscribe_keys: list[str] | None = None,
 ) -> Booking:
+    # 产品：学员自助教室预约已下线，改约课 / 客服谈妥后由店员写 Grant
+    raise HTTPException(410, "请改用约课或联系客服到店")
     if end_ts <= start_ts:
         raise HTTPException(400, "结束时间必须晚于开始时间")
 

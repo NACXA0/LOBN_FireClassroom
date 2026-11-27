@@ -1,54 +1,69 @@
 /**
- * 店员登录：wx.login；未绑定才 getPhoneNumber。
- * 可选 ticket：后台扫码登录码，登录成功后写回云端票据。
+ * 扫管理端小程序码进入。
+ * 已绑定 openid → 静默登录；首次 → 引导授权手机号并写入账号后绑定。
+ * 微信要求 getPhoneNumber 必须由用户点击按钮，无法完全无感调用。
  */
 const http = require('../../utils/http')
+
+function sceneTicket(query) {
+  if (!query) return ''
+  const direct = query.ticket || query.ticket_id
+  if (direct) return String(direct)
+  if (!query.scene) return ''
+  try {
+    return decodeURIComponent(String(query.scene))
+  } catch (e) {
+    return String(query.scene)
+  }
+}
 
 Page({
   data: {
     busy: false,
     needPhone: false,
     ticketId: '',
-    message: '正在校验店员身份…',
+    message: '登录中…',
     error: '',
-    done: false,
-    actor: ''
+    done: false
   },
   onLoad(query) {
-    const ticketId = (query && (query.ticket || query.ticket_id || query.scene)) || ''
-    this.setData({ ticketId: String(ticketId || '') })
+    this.setData({ ticketId: sceneTicket(query) })
     this.tryLogin()
   },
   tryLogin() {
     if (this.data.busy) return
-    this.setData({ busy: true, error: '', message: '微信登录中…' })
+    this.setData({ busy: true, error: '', message: '登录中…', needPhone: false })
     wx.login({
       success: (res) => {
         if (!res.code) {
-          this.setData({ busy: false, error: 'wx.login 失败' })
+          this.setData({ busy: false, error: '登录失败', message: '' })
           return
         }
         this._postLogin(res.code, '')
       },
-      fail: () => this.setData({ busy: false, error: 'wx.login 失败' })
+      fail: () => this.setData({ busy: false, error: '登录失败', message: '' })
     })
   },
   onGetPhone(e) {
-    const code = e && e.detail && e.detail.code
+    const detail = (e && e.detail) || {}
+    const code = detail.code
     if (!code) {
-      this.setData({ error: '未授权手机号' })
+      this.setData({
+        error: detail.errMsg && detail.errMsg.indexOf('deny') >= 0 ? '需要授权手机号才能完成首次登录' : '授权失败',
+        busy: false
+      })
       return
     }
-    this.setData({ busy: true, error: '' })
+    this.setData({ busy: true, error: '', message: '登录中…' })
     wx.login({
       success: (res) => {
         if (!res.code) {
-          this.setData({ busy: false, error: 'wx.login 失败' })
+          this.setData({ busy: false, error: '登录失败', message: '' })
           return
         }
         this._postLogin(res.code, code)
       },
-      fail: () => this.setData({ busy: false, error: 'wx.login 失败' })
+      fail: () => this.setData({ busy: false, error: '登录失败', message: '' })
     })
   },
   _postLogin(jsCode, phoneCode) {
@@ -65,10 +80,12 @@ Page({
       '',
       (data) => {
         if (data && data.need_phone) {
+          // 首次：立刻展示授权按钮（微信政策需用户点击一次）
           this.setData({
             busy: false,
             needPhone: true,
-            message: '首次登录请授权手机号（需已由管理员许可）'
+            message: '首次登录请授权手机号',
+            error: ''
           })
           return
         }
@@ -78,17 +95,24 @@ Page({
             busy: false,
             done: true,
             needPhone: false,
-            actor: data.actor || '',
-            message: this.data.ticketId ? '已登录，可返回电脑后台' : '店员登录成功'
+            message: '',
+            error: ''
           })
           return
         }
-        this.setData({ busy: false, error: (data && data.message) || '登录失败' })
+        this.setData({
+          busy: false,
+          needPhone: false,
+          message: '',
+          error: (data && data.message) || '未授权，请联系管理员'
+        })
       },
       (err) => {
         this.setData({
           busy: false,
-          error: (err && err.detail) || '登录失败'
+          needPhone: false,
+          message: '',
+          error: (err && err.detail) || '未授权，请联系管理员'
         })
       }
     )

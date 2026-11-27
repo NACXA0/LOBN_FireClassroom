@@ -10,7 +10,12 @@
       "name": "booking",
       "pages": [
         "booking/booking",
+        "sessionDetail/sessionDetail",
         "teachers/teachers",
+        "teacherDetail/teacherDetail",
+        "chat/chat",
+        "handouts/handouts",
+        "handoutDetail/handoutDetail",
         "stores/stores"
       ]
     },
@@ -37,6 +42,7 @@
       "name": "shop",
       "pages": [
         "shop/shop",
+        "entitlement/entitlement",
         "tuangou/tuangou",
         "productStores/productStores",
         "myOrders/myOrders"

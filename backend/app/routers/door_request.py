@@ -6,7 +6,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.db import get_session
 from app.models import User
 from app.schemas import DoorRequestBody
-from app.security.jwt_auth import current_user
+from app.security.jwt_auth import current_user, current_user_optional
+from app.services import door_policy as door_pol
 from app.services import door_queue
 from app.services import stores as stores_svc
 
@@ -17,8 +18,11 @@ router = APIRouter(prefix="/api/door", tags=["请求开门"])
 async def door_status(
     store_id: int | None = Query(default=None),
     session: AsyncSession = Depends(get_session),
+    user: User | None = Depends(current_user_optional),
 ):
-    return await stores_svc.door_payload(session, store_id)
+    return await stores_svc.door_payload(
+        session, store_id, user_id=user.id if user else None
+    )
 
 
 @router.get("/permit")
@@ -31,6 +35,7 @@ async def door_permit(
     store, room = await stores_svc.get_store_room(session, store_id)
     data = await door_queue.current_permit(session, user, room.id or 1)
     data["store_id"] = store.id
+    data["door_policy"] = door_pol.store_door_policy(store)
     return data
 
 
@@ -44,14 +49,19 @@ async def request_open(
     store_id = body.store_id if body else None
     store, room = await stores_svc.get_store_room(session, store_id)
     target = (body.target if body else "gate") or "gate"
-    if target == "gate" and not store.has_gate:
-        target = "inner" if store.has_inner else "gate"
-    if target == "inner" and not store.has_inner:
-        target = "gate" if store.has_gate else "inner"
+    policy = door_pol.store_door_policy(store)
+    tap_targets = policy["tap_targets"]
+    if target not in ("gate", "inner") or target not in tap_targets:
+        if len(tap_targets) == 1:
+            target = tap_targets[0]
+        elif target == "gate" and "gate" not in tap_targets and "inner" in tap_targets:
+            target = "inner"
+        elif target == "inner" and "inner" not in tap_targets and "gate" in tap_targets:
+            target = "gate"
     result = await door_queue.enqueue_button_open(
-        session, user, room.id or 1, target=target
+        session, user, room.id or 1, target=target, store=store
     )
-    doors = await stores_svc.door_payload(session, store.id)
+    doors = await stores_svc.door_payload(session, store.id, user_id=user.id)
     return {**result, "doors": doors, "store_id": store.id}
 
 

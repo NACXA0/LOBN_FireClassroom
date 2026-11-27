@@ -122,6 +122,17 @@ Page({
   goTeachers() {
     wx.navigateTo({ url: '/packageBooking/teachers/teachers' })
   },
+  goTeacher(e) {
+    const id = Number((e.currentTarget.dataset && e.currentTarget.dataset.id) || 0)
+    if (!id) {
+      this.goTeachers()
+      return
+    }
+    wx.navigateTo({ url: '/packageBooking/teacherDetail/teacherDetail?id=' + id })
+  },
+  goHandouts() {
+    wx.navigateTo({ url: '/packageBooking/handouts/handouts' })
+  },
   goShop() {
     wx.navigateTo({ url: '/packageShop/shop/shop' })
   },

@@ -75,8 +75,8 @@ async def booking_policy(session: AsyncSession = Depends(get_session)):
         "open_minute_start": row.open_minute_start,
         "open_minute_end": row.open_minute_end,
         "weekday_mask": row.weekday_mask,
-        "button_open_enabled": row.button_open_enabled,
-        "require_face_to_open": row.require_face_to_open,
+        "button_open_enabled": row.button_open_enabled,  # 兼容旧客户端；权威在门店 door_policy
+        "require_face_to_open": False,
         "face_auto_open": row.face_auto_open,
         "date_overrides": [date_overrides.override_public(o) for o in overrides],
         "server_now": time.time(),

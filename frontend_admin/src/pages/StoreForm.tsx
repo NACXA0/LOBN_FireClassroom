@@ -14,6 +14,12 @@ export type StoreRecord = {
   service_qr_url: string
   has_gate: boolean
   has_inner: boolean
+  gate_tap: boolean
+  gate_sense: boolean
+  gate_op: 'or' | 'and'
+  inner_tap: boolean
+  inner_sense: boolean
+  inner_op: 'or' | 'and'
   wifi_ssid: string
   wifi_password: string
   wifi_connect_enabled: boolean
@@ -34,6 +40,12 @@ export function buildStorePatch(store: StoreRecord, hmac: string, includeEnabled
     service_qr_url: store.service_qr_url.trim(),
     has_gate: store.has_gate,
     has_inner: store.has_inner,
+    gate_tap: store.gate_tap !== false,
+    gate_sense: !!store.gate_sense,
+    gate_op: store.gate_op === 'and' ? 'and' : 'or',
+    inner_tap: !!store.inner_tap,
+    inner_sense: store.inner_sense !== false,
+    inner_op: store.inner_op === 'and' ? 'and' : 'or',
     wifi_ssid: store.wifi_ssid.trim(),
     wifi_password: store.wifi_password,
     wifi_connect_enabled: store.wifi_connect_enabled,
@@ -141,16 +153,89 @@ export function StoreForm({
         </div>
       </Card>
 
-      <Card className="space-y-3">
-        <h2 className="font-semibold">门</h2>
-        <label className="flex items-center justify-between gap-3 text-sm">
-          <span>大门</span>
-          <Toggle checked={store.has_gate} onCheckedChange={(v) => onChange({ ...store, has_gate: v })} />
-        </label>
-        <label className="flex items-center justify-between gap-3 text-sm">
-          <span>里门</span>
-          <Toggle checked={store.has_inner} onCheckedChange={(v) => onChange({ ...store, has_inner: v })} />
-        </label>
+      <Card className="space-y-4">
+        <h2 className="font-semibold">门与开门组合</h2>
+        <p className="text-xs text-[var(--muted)]">直接配置点按 / 识别；两项都开时再选「或」或「与」</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-3 rounded-lg border border-[var(--border)] p-3">
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-medium">大门</span>
+              <Toggle checked={store.has_gate} onCheckedChange={(v) => onChange({ ...store, has_gate: v })} />
+            </label>
+            {store.has_gate ? (
+              <>
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span>点按</span>
+                  <Toggle
+                    checked={store.gate_tap !== false}
+                    onCheckedChange={(v) => onChange({ ...store, gate_tap: v })}
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span>识别</span>
+                  <Toggle
+                    checked={!!store.gate_sense}
+                    onCheckedChange={(v) => onChange({ ...store, gate_sense: v })}
+                  />
+                </label>
+                {store.gate_tap !== false && store.gate_sense ? (
+                  <label className="flex items-center justify-between gap-3 text-sm">
+                    <span>关系</span>
+                    <select
+                      className="rounded-md border border-[var(--border)] bg-transparent px-2 py-1"
+                      value={store.gate_op === 'and' ? 'and' : 'or'}
+                      onChange={(e) =>
+                        onChange({ ...store, gate_op: e.target.value === 'and' ? 'and' : 'or' })
+                      }
+                    >
+                      <option value="or">或</option>
+                      <option value="and">与</option>
+                    </select>
+                  </label>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          <div className="space-y-3 rounded-lg border border-[var(--border)] p-3">
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span className="font-medium">里门</span>
+              <Toggle checked={store.has_inner} onCheckedChange={(v) => onChange({ ...store, has_inner: v })} />
+            </label>
+            {store.has_inner ? (
+              <>
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span>点按</span>
+                  <Toggle
+                    checked={!!store.inner_tap}
+                    onCheckedChange={(v) => onChange({ ...store, inner_tap: v })}
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-3 text-sm">
+                  <span>识别</span>
+                  <Toggle
+                    checked={store.inner_sense !== false}
+                    onCheckedChange={(v) => onChange({ ...store, inner_sense: v })}
+                  />
+                </label>
+                {store.inner_tap && store.inner_sense !== false ? (
+                  <label className="flex items-center justify-between gap-3 text-sm">
+                    <span>关系</span>
+                    <select
+                      className="rounded-md border border-[var(--border)] bg-transparent px-2 py-1"
+                      value={store.inner_op === 'and' ? 'and' : 'or'}
+                      onChange={(e) =>
+                        onChange({ ...store, inner_op: e.target.value === 'and' ? 'and' : 'or' })
+                      }
+                    >
+                      <option value="or">或</option>
+                      <option value="and">与</option>
+                    </select>
+                  </label>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        </div>
       </Card>
 
       <Card className="space-y-3">

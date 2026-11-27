@@ -5,7 +5,7 @@
   </view>
   <view class="empty-block" wx:if="{{!items.length}}">
     <view class="empty-title">本周还没有到场记录</view>
-    <view class="text-link" bindtap="goBook" hover-class="row-press">去预约</view>
+    <view class="text-link" bindtap="goBook" hover-class="row-press">去约课</view>
   </view>
   <view class="sheet list" wx:if="{{items.length}}">
     <view class="ui-row" wx:for="{{items}}" wx:key="user_id">

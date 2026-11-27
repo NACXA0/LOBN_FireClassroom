@@ -85,6 +85,50 @@ async def _client_credential_token() -> str:
     return token
 
 
+async def get_wxa_code_unlimited(
+    *,
+    scene: str,
+    page: str = "packageUser/staffLogin/staffLogin",
+    env_version: str | None = None,
+    width: int = 320,
+) -> bytes:
+    """生成小程序码（getwxacodeunlimit）。scene ≤32 字节，扫码后页 onLoad 得 options.scene。"""
+    token = await _client_credential_token()
+    if not token:
+        raise RuntimeError("暂时无法生成登录码")
+    env = (env_version or settings.wechat_mp_env or "release").strip() or "release"
+    if env not in ("release", "trial", "develop"):
+        env = "release"
+    sc = (scene or "").strip()[:32]
+    if not sc:
+        raise RuntimeError("登录场景码为空")
+    url = f"https://api.weixin.qq.com/wxa/getwxacodeunlimit?access_token={token}"
+    body = {
+        "scene": sc,
+        "page": page,
+        "check_path": False,
+        "env_version": env,
+        "width": max(280, min(1280, int(width or 320))),
+        "auto_color": False,
+        "line_color": {"r": 26, "g": 43, "b": 74},
+        "is_hyaline": False,
+    }
+    async with httpx.AsyncClient(timeout=20) as client:
+        resp = await client.post(url, json=body)
+    content_type = (resp.headers.get("content-type") or "").lower()
+    raw = resp.content
+    if "application/json" in content_type or (raw[:1] == b"{"):
+        try:
+            data = resp.json()
+        except Exception as exc:
+            raise RuntimeError("微信返回异常") from exc
+        logger.warning("小程序码失败: {}", data)
+        raise RuntimeError(data.get("errmsg") or "生成小程序码失败")
+    if not raw or len(raw) < 64:
+        raise RuntimeError("生成小程序码失败")
+    return raw
+
+
 async def send_subscribe_message(
     *,
     openid: str,

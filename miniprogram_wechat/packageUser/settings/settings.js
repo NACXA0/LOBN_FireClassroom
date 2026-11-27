@@ -28,7 +28,7 @@ Page({
     wx.navigateTo({ url: '/packageUser/orders/orders' })
   },
   goShop() {
-    wx.navigateTo({ url: '/packageShop/shop/shop' })
+    wx.navigateTo({ url: '/packageShop/entitlement/entitlement' })
   },
   goMyOrders() {
     wx.navigateTo({ url: '/packageShop/myOrders/myOrders' })

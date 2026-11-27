@@ -3,16 +3,20 @@ import { api } from './api'
 export type StaffMe = {
   username: string
   actor: string
+  /** 中文身份，如「管理员 · 138****0001」 */
+  display_name?: string
   role: string
   staff_role?: string
-  /** platform = 管理员端（无门店）；store = 已进入某店某身份 */
-  console?: 'platform' | 'store'
+  /** platform = 管理员端；store = 门店端；teacher = 教师控制台 */
+  console?: 'platform' | 'store' | 'teacher'
   is_admin: boolean
   legacy: boolean
   phone: string
   store_ids: number[]
   store_roles: Record<number, string>
   active_store_id: number | null
+  teacher_id?: number | null
+  is_teacher?: boolean
   is_prod: boolean
   can_edit_price: boolean
   can_manage_stores: boolean
@@ -26,8 +30,12 @@ export type StaffMe = {
 export function isPlatformConsole(me: StaffMe | null | undefined) {
   if (!me) return false
   if (me.console === 'platform') return true
-  if (me.console === 'store') return false
+  if (me.console === 'store' || me.console === 'teacher') return false
   return !!(me.is_admin || me.legacy) && !me.can_store_ops
+}
+
+export function isTeacherConsole(me: StaffMe | null | undefined) {
+  return !!me && me.console === 'teacher'
 }
 
 let cached: StaffMe | null = null

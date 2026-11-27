@@ -1,6 +1,7 @@
 <view class="page page-pad">
   <glass-back title="本周排班" />
   <view class="net-fail" wx:if="{{error}}" bindtap="load">网络不太顺畅，点击刷新</view>
+  <view class="meta tip" wx:else>点时段联系客服到店；点老师姓名可聊天</view>
 
   <block wx:for="{{days}}" wx:key="day">
     <view class="day-title">{{item.dayLabel}}</view>
@@ -11,13 +12,18 @@
         wx:for-item="s"
         wx:key="shift_id"
         data-start="{{s.start_ts}}"
+        data-end="{{s.end_ts}}"
         data-full="{{s.full}}"
         bindtap="onShift"
         hover-class="{{s.full ? '' : 'row-press'}}"
       >
         <view class="main">
           <text class="t">{{s.timeLabel}}</text>
-          <text class="n">{{s.teacher_name}}</text>
+          <text
+            class="n link"
+            data-tid="{{s.teacher_id}}"
+            catchtap="onTeacher"
+          >{{s.teacher_name}}</text>
           <text class="chip-readonly">{{s.kind === 'guest' ? '空降' : '常驻'}}</text>
         </view>
         <text class="rem" wx:if="{{s.remaining > 0}}">余 {{s.remaining}}</text>

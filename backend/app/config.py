@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     hmac_cloud_secret: str = "replace-cloud-hmac-b"
     wechat_appid: str = ""
     wechat_secret: str = ""
+    # 管理端登录小程序码环境：release | trial | develop
+    wechat_mp_env: str = "release"
     # 微信商户 APIv3（小程序支付）；生产须齐全
     wechat_mch_id: str = ""
     wechat_mch_serial_no: str = ""

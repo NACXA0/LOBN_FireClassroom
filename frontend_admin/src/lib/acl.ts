@@ -26,12 +26,7 @@ export const ACL_CAPABILITIES: AclCapability[] = [
   { key: 'learn', label: '学习内容', admin: false, manager: true, ops: true },
 ]
 
-export function roleLabel(role: string) {
-  if (role === 'admin') return '管理员'
-  if (role === 'manager') return '店长'
-  if (role === 'ops') return '运维'
-  return role
-}
+export { roleLabel } from './labels'
 
 export function capabilitiesFor(role: AclRole) {
   return ACL_CAPABILITIES.filter((c) => c[role])

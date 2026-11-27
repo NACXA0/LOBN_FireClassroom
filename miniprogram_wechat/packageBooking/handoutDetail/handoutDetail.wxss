@@ -1,0 +1,29 @@
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.block {
+  margin-bottom: var(--sp-3);
+}
+.text-body {
+  font-size: var(--fs-body);
+  color: var(--c-ink);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-min);
+  gap: var(--sp-2);
+}
+.file-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  color: var(--c-blue);
+  font-weight: 600;
+}

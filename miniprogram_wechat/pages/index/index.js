@@ -30,64 +30,68 @@ function weekdayLabel(ts) {
   return names[d.getDay()] + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
 }
 
+function visualOf(status) {
+  if (status === 'open') return 'open'
+  if (status === 'fault') return 'fault'
+  if (status === 'disconnected') return 'disconnected'
+  return 'closed'
+}
+
+function stateLabelOf(status, busy) {
+  if (busy) return '正在开'
+  return STATUS_MAP[status] || '未知'
+}
+
 Page({
   data: {
-    gateText: '…',
-    innerText: '…',
-    gateStatus: 'unknown',
-    innerStatus: 'unknown',
-    gateConnected: false,
-    gateDisabled: false,
-    gateBtnLabel: '开大门',
-    gateBusy: false,
-    gateLoadingLate: false,
-    gateError: '',
-    doorStale: false,
-    showSkel: false,
-    next: null,
+    storeName: '',
+    menuTop: 48,
+    backSize: 32,
+    heroH: 280,
+    circleSize: 180,
+    buttons: [],
+    senseOnly: false,
+    senseName: '里门',
+    senseVisual: 'closed',
+    senseStateLabel: '关闭',
+    showService: false,
+    showWifi: false,
+    roomTitle: '开放中',
+    roomSub: ' ',
+    roomClickable: false,
     countdownMode: 'none',
     countdownText: '',
     nextDateLabel: '',
-    emergencyPhone: '',
-    openMsg: '',
-    solidGlass: false,
+    next: null,
+    packNum: '—',
+    packLabel: '天',
+    packSub: ' ',
+    packWarn: false,
     permitAllowed: false,
-    heroes: [],
-    addressShort: '',
-    storeName: '',
-    hasGate: true,
-    hasInner: true,
-    showGateBtn: true,
-    showInnerLink: true,
-    primaryIsInner: false,
-    menuTop: 48,
-    sidePad: 8,
-    navTotal: 88,
-    backSize: 32,
-    mainMode: 'door',
-    nearStore: false,
-    warnText: '',
-    warnLevel: '',
-    warnProductId: 0,
-    wrongHint: '',
-    ctaLabel: '开门',
-    ctaDisabled: false,
-    ctaReason: '',
-    ctaKind: 'open',
-    doorSheet: false
+    doorPolicy: null
   },
   _timer: null,
   _offset: 0,
   _targetMs: 0,
   _gateLoadTimer: null,
+  _seenPoll: null,
+  _busyTarget: '',
+  _roomCache: null,
+  _features: null,
+  _facePrompted: false,
+  _toastTimer: null,
   onLoad() {
     const nav = getNavLayout()
+    const sys = wx.getSystemInfoSync()
+    const winH = sys.windowHeight || 667
+    const tabApprox = 70
+    const heroH = Math.max(220, Math.floor((winH - nav.navTotal - tabApprox) * 0.5))
+    const circleSize = Math.min(Math.floor(heroH * 0.62), Math.floor((sys.windowWidth || 375) * 0.42))
     this.setData({
-      solidGlass: !!nav.solidGlass,
       menuTop: nav.menuTop,
-      sidePad: nav.sidePad,
-      navTotal: nav.navTotal,
-      backSize: nav.backSize
+      backSize: nav.backSize,
+      heroH,
+      circleSize
     })
   },
   onShow() {
@@ -95,29 +99,29 @@ Page({
       this.getTabBar().setData({ selected: 0 })
     }
     bridge.trackEvent('drill', 'open')
-    this._paintDoorCache()
     this._paintPermitCache()
     this._tickFromCache()
     this.loadFeatures()
     this.loadDoors()
     this.loadBoard()
     this.loadPermit()
-    this.loadWarn()
-    this.detectNear()
-    this.loadWrongHint()
-    this.refreshCta()
+    this.loadPack()
+    this.loadFaceHint()
   },
   onHide() {
     this._clearTimer()
+    this._stopSeenPoll()
   },
   onUnload() {
     this._clearTimer()
+    this._stopSeenPoll()
     if (this._gateLoadTimer) clearTimeout(this._gateLoadTimer)
   },
   onPullDownRefresh() {
     this.loadDoors()
     this.loadBoard()
     this.loadPermit(true)
+    this.loadPack()
     setTimeout(() => wx.stopPullDownRefresh(), 600)
   },
   _uid() {
@@ -129,104 +133,159 @@ Page({
   _doorCacheKey() {
     return storeCtx.storeKey(this._storeId(), 'doorStatus')
   },
-  _paintDoorCache() {
-    const entry = cache.pubGet(this._doorCacheKey()) || cache.pubGet('doorStatus')
-    if (!entry || !entry.data) {
-      this.setData({ showSkel: true })
-      setTimeout(() => {
-        if (this.data.showSkel) this.setData({ showSkel: false })
-      }, 200)
-      return
-    }
-    this._applyDoor(entry.data, cache.isSoftStale(entry, cache.PUB_SOFT_TTL))
-  },
   _paintPermitCache() {
     const hit = cache.getOpenPermit(this._uid())
     if (hit && hit.data) {
       this.setData({ permitAllowed: !!hit.data.allowed })
     }
   },
-  _applyDoor(room, stale) {
-    const hasGate = room.has_gate !== false
-    const hasInner = room.has_inner !== false
-    const gate = (room.gate && room.gate.status) || 'disconnected'
-    const connected = !!(room.gate && room.gate.connected)
-    const inner = (room.inner && room.inner.status) || 'unknown'
-    const primaryIsInner = !hasGate && hasInner
-    const showGateBtn = hasGate || primaryIsInner
-    const showInnerLink = hasInner && hasGate
-    let gateDisabled = false
-    let gateBtnLabel = '开大门'
-    let gateError = ''
-    if (primaryIsInner) {
-      gateBtnLabel = '开里门'
-      gateDisabled = false
-    } else if (hasGate) {
-      gateDisabled = !connected
-      gateError = gateDisabled ? '大门未连接' : this.data.gateError === '大门未连接' ? '' : this.data.gateError
-    }
-    this.setData({
-      showSkel: false,
-      hasGate,
-      hasInner,
-      showGateBtn,
-      showInnerLink,
-      primaryIsInner,
-      gateStatus: gate,
-      innerStatus: inner,
-      gateText: hasGate ? STATUS_MAP[gate] || '未知' : '—',
-      innerText: hasInner ? STATUS_MAP[inner] || '未知' : '—',
-      gateConnected: connected,
-      gateDisabled,
-      gateBtnLabel,
-      doorStale: !!stale,
-      gateError
+  _needLogin(next) {
+    app.requireLogin((ok) => {
+      if (ok) next()
     })
+  },
+  _shortErr(msg) {
+    const s = String(msg || '开门失败')
+    return s.length > 14 ? s.slice(0, 14) : s
+  },
+  _toast(title) {
+    const t = this._shortErr(title)
+    if (!t) return
+    wx.showToast({ title: t, icon: 'none', duration: 2000 })
+  },
+  _faceEnrolled() {
+    const face = (app.globalData.userProfile && app.globalData.userProfile.face_status) || 'none'
+    return face === 'accepted' || face === 'verified'
+  },
+  _promptFaceIfNeeded(force) {
+    const policy = this.data.doorPolicy || (this._features && this._features.door_policy)
+    const anySense = !!(policy && policy.any_sense)
+    if (!anySense || this._faceEnrolled()) return false
+    if (!force && this._facePrompted) return true
+    this._facePrompted = true
+    wx.showModal({
+      title: '录入人脸',
+      content: '本店需刷脸通行，完成一次录入即可。',
+      confirmText: '去录入',
+      cancelText: '稍后',
+      success: (res) => {
+        if (res.confirm) {
+          this._needLogin(() => wx.navigateTo({ url: '/packageUser/faceEnroll/faceEnroll' }))
+        }
+      }
+    })
+    return true
   },
   _paintStoreName(store) {
     if (!store) return
     const name = (store.name || store.display_name || store.address_short || '').trim()
     if (!name) return
-    this.setData({
-      storeName: name,
-      addressShort: store.address_short || name
-    })
+    this.setData({ storeName: name })
+  },
+  _applyDoor(room) {
+    this._roomCache = room
+    const policy = (room && room.door_policy) || this.data.doorPolicy || {}
+    const gateP = policy.gate || {}
+    const innerP = policy.inner || {}
+    const hasGate = room.has_gate !== false && gateP.exists !== false
+    const hasInner = room.has_inner !== false && innerP.exists !== false
+    const gateStatus = (room.gate && room.gate.status) || 'disconnected'
+    const innerStatus = (room.inner && room.inner.status) || 'unknown'
+    const seen = (room.seen || {}) 
+    const permit = this.data.permitAllowed
+    const busyTarget = this._busyTarget
+    const buttons = []
+
+    const pushBtn = (target, name, status, cfg) => {
+      if (!cfg || !cfg.show_button) return
+      const connected = target === 'gate' ? !!(room.gate && room.gate.connected) : true
+      const fault = status === 'fault' || status === 'disconnected' || (target === 'gate' && !connected)
+      const busy = busyTarget === target
+      let hint = ''
+      let disabled = false
+      if (fault) {
+        disabled = true
+        hint = status === 'fault' ? '故障' : '未连接'
+      } else if (!permit) {
+        disabled = true
+        hint = '无到店权限'
+      } else if (cfg.and_mode) {
+        const ok = !!seen[target]
+        if (!ok) {
+          disabled = true
+          hint = '未识别'
+        } else {
+          hint = '已识别'
+        }
+      }
+      if (status === 'open' && !busy) {
+        // 已开启再点不发；仍可点但不发请求（在 onDoorTap 拦截）
+        hint = hint || '已开启'
+      }
+      buttons.push({
+        target,
+        name,
+        status,
+        visual: busy ? visualOf(status) : visualOf(status),
+        stateLabel: stateLabelOf(status, busy),
+        busy,
+        loadingLate: busy && this.data.buttons.some((b) => b.target === target && b.loadingLate),
+        disabled,
+        hint,
+        andMode: !!cfg.and_mode
+      })
+    }
+
+    const gateTap =
+      hasGate &&
+      (gateP.show_button === true ||
+        gateP.tap === true ||
+        (gateP.tap !== false && !policy.gate && !policy.inner))
+    const innerTap = hasInner && (innerP.show_button === true || innerP.tap === true)
+    if (gateTap) {
+      pushBtn('gate', '大门', gateStatus, { show_button: true, and_mode: !!gateP.and_mode })
+    }
+    if (innerTap) {
+      pushBtn('inner', '里门', innerStatus, { show_button: true, and_mode: !!innerP.and_mode })
+    }
+
+    const senseOnly =
+      !buttons.length &&
+      ((hasGate && gateP.sense && !gateP.tap) || (hasInner && innerP.sense && !innerP.tap))
+    let senseName = '里门'
+    let senseStatus = innerStatus
+    if (senseOnly) {
+      if (hasInner && innerP.sense) {
+        senseName = '里门'
+        senseStatus = innerStatus
+      } else if (hasGate && gateP.sense) {
+        senseName = '大门'
+        senseStatus = gateStatus
+      }
+    }
+
+    const needSeenPoll = buttons.some((b) => b.andMode)
+    if (needSeenPoll) this._startSeenPoll()
+    else this._stopSeenPoll()
+
+    this._innerSenseOnly = hasInner && !!innerP.sense && !innerP.tap
+    this.setData(
+      {
+        doorPolicy: policy,
+        buttons,
+        senseOnly,
+        senseName,
+        senseVisual: visualOf(senseStatus),
+        senseStateLabel: stateLabelOf(senseStatus, false)
+      },
+      () => this._refreshRoomCard()
+    )
   },
   loadFeatures() {
     const sid = this._storeId()
     const cachedStore = storeCtx.getSelectedCached()
     if (cachedStore) this._paintStoreName(cachedStore)
 
-    const cached =
-      cache.pubGet(storeCtx.storeKey(sid, 'features')) ||
-      cache.pubGet('features') ||
-      cache.pubGet('selectedStore')
-    if (cached && cached.data) {
-      const f = cached.data
-      this._paintStoreName({
-        id: f.store_id || f.id,
-        name: f.display_name || f.name,
-        address_short: f.address_short,
-        has_gate: f.has_gate,
-        has_inner: f.has_inner
-      })
-      this.setData({
-        hasGate: f.has_gate !== false,
-        hasInner: f.has_inner !== false
-      })
-      if (f.id && !sid) storeCtx.setSelected(f)
-      else if (f.store_id && !sid) {
-        storeCtx.setSelected({
-          id: f.store_id,
-          name: f.display_name,
-          address_short: f.address_short,
-          has_gate: f.has_gate,
-          has_inner: f.has_inner
-        })
-      }
-    }
-
-    // 列表选默认门店并展示名称（无本地选择时取第一家）
     bridge.listStores(
       (res) => {
         const items = (res && res.items) || []
@@ -240,10 +299,12 @@ Page({
 
     bridge.siteFeatures(
       (f) => {
+        this._features = f
         const id = f.store_id || storeCtx.getSelectedId() || 1
         cache.pubSet(storeCtx.storeKey(id, 'features'), f, Date.now() + 60 * 1000)
         cache.pubSet('features', f, Date.now() + 60 * 1000)
         if (f.media_public_base) {
+          app.globalData.media_public_base = f.media_public_base
           app.globalData.mediaPublicBase = f.media_public_base
         }
         if (!storeCtx.getSelectedId()) {
@@ -255,15 +316,15 @@ Page({
             has_inner: f.has_inner
           })
         }
-        this._paintStoreName({
-          id,
-          name: f.display_name,
-          address_short: f.address_short
-        })
-        this.setData({
-          hasGate: f.has_gate !== false,
-          hasInner: f.has_inner !== false
-        })
+        this._paintStoreName({ id, name: f.display_name, address_short: f.address_short })
+        if (f.door_policy) this.setData({ doorPolicy: f.door_policy })
+        const phones = (f.service && f.service.phones) || []
+        const showService = !!(phones.length || (f.service_qr_url || '').trim())
+        const wifi = f.wifi || {}
+        const showWifi = !!(wifi.show && wifi.ssid)
+        const anySense = !!(f.door_policy && f.door_policy.any_sense)
+        this.setData({ showService, showWifi })
+        this._maybePromptFace(anySense)
       },
       () => {}
     )
@@ -277,25 +338,40 @@ Page({
         const id = room.store_id || this._storeId() || 1
         cache.pubSet(storeCtx.storeKey(id, 'doorStatus'), room)
         cache.pubSet('doorStatus', room)
-        this._applyDoor(room, false)
-        app.preloadExtra && app.preloadExtra()
+        this._applyDoor(room)
       },
       () => {
         const entry = cache.pubGet(this._doorCacheKey()) || cache.pubGet('doorStatus')
-        if (entry && entry.data) this._applyDoor(entry.data, true)
-        this.setData({ showSkel: false })
+        if (entry && entry.data) this._applyDoor(entry.data)
       }
     )
-    bridge.getClassroom(
-      (room) => {
-        if (room && (room.gate || room.inner)) {
-          const id = room.store_id || this._storeId() || 1
-          cache.pubSet(storeCtx.storeKey(id, 'doorStatus'), room)
-          this._applyDoor(room, false)
-        }
-      },
-      () => {}
-    )
+  },
+  loadPermit(force) {
+    if (!app.globalData.isLogin) return
+    const uid = this._uid()
+    const hit = cache.getOpenPermit(uid)
+    if (hit && hit.data) {
+      this.setData({ permitAllowed: !!hit.data.allowed })
+      if (!force && !hit.softStale) {
+        if (this._roomCache) this._applyDoor(this._roomCache)
+        return
+      }
+    }
+    const run = () => {
+      bridge.doorPermit(
+        (p) => {
+          const userId = this._uid() || uid
+          if (!userId) return
+          cache.setOpenPermit(userId, p || { allowed: false })
+          this.setData({ permitAllowed: !!(p && p.allowed) }, () => {
+            if (this._roomCache) this._applyDoor(this._roomCache)
+          })
+        },
+        () => {}
+      )
+    }
+    if (uid) run()
+    else app.ensureSession(() => run())
   },
   loadBoard() {
     const sid = this._storeId()
@@ -310,88 +386,11 @@ Page({
       () => {}
     )
   },
-  /** 先读许可缓存，再拉网；软过期也先用后刷 */
-  loadPermit(force) {
-    if (!app.globalData.isLogin) return
-    const uid = this._uid()
-    const hit = cache.getOpenPermit(uid)
-    if (hit && hit.data) {
-      this.setData({ permitAllowed: !!hit.data.allowed })
-      if (!force && !hit.softStale) return
-    }
-    const run = () => {
-      const id = this._uid()
-      if (!id && !app.globalData.isLogin) return
-      bridge.doorPermit(
-        (p) => {
-          const userId = this._uid() || id
-          if (!userId) return
-          cache.setOpenPermit(userId, p || { allowed: false })
-          this.setData({ permitAllowed: !!(p && p.allowed) }, () => this.refreshCta())
-        },
-        () => {
-          // 失败保留旧许可缓存
-        }
-      )
-    }
-    if (uid) {
-      run()
-      return
-    }
-    app.ensureSession(() => run())
-  },
   _applyBoard(board) {
     const serverTs = Number(board.server_ts) || Date.now()
     this._offset = serverTs - Date.now()
     const next = board.next || null
-    const onSite = board.on_site || []
-    const featured = board.featured || []
-    const heroes = []
-    const seen = {}
-    onSite.forEach((t) => {
-      if (!t || !t.id || seen[t.id]) return
-      seen[t.id] = true
-      heroes.push({
-        id: t.id,
-        name: t.name,
-        avatar_url: t.avatar_url || '',
-        start_ts: 0,
-        statusLabel: '在场'
-      })
-    })
-    featured.forEach((t) => {
-      if (!t || !t.id || seen[t.id]) return
-      seen[t.id] = true
-      heroes.push({
-        id: t.id,
-        name: t.name,
-        avatar_url: t.avatar_url || '',
-        start_ts: next && next.teacher_id === t.id ? next.start_ts : 0,
-        statusLabel: next && next.teacher_id === t.id ? '下一场' : t.title || '老师'
-      })
-    })
-    if (!heroes.length && next) {
-      heroes.push({
-        id: next.teacher_id || 0,
-        name: next.teacher_name,
-        avatar_url: '',
-        start_ts: next.start_ts,
-        statusLabel: '下一场'
-      })
-    }
-    heroes.sort((a, b) => {
-      const ao = a.statusLabel === '在场' ? 0 : 1
-      const bo = b.statusLabel === '在场' ? 0 : 1
-      return ao - bo
-    })
-    this.setData(
-      {
-        next,
-        emergencyPhone: board.emergency_phone || '',
-        heroes
-      },
-      () => this.refreshCta()
-    )
+    this.setData({ next }, () => this._refreshRoomCard())
     if (next && next.start_ts) {
       this._targetMs = serverTs + Number(next.starts_in_sec || 0) * 1000
       this._startCountdown()
@@ -400,12 +399,27 @@ Page({
       this.setData({ countdownMode: 'none', countdownText: '' })
     }
   },
-  onHero(e) {
-    const start = Number(e.currentTarget.dataset.start || 0)
-    const url = start
-      ? '/packageBooking/teachers/teachers?startTs=' + start
-      : '/packageBooking/teachers/teachers'
-    wx.navigateTo({ url })
+  _refreshRoomCard() {
+    const next = this.data.next
+    let roomTitle = '开放中'
+    let roomSub = ' '
+    let roomClickable = false
+    if (this.data.countdownMode === 'tick' && this.data.countdownText) {
+      roomTitle = this.data.countdownText
+      roomSub = next && next.teacher_name ? next.teacher_name : '下场'
+      roomClickable = !!next
+    } else if (this.data.countdownMode === 'date' && this.data.nextDateLabel) {
+      roomTitle = this.data.nextDateLabel
+      roomSub = next && next.teacher_name ? next.teacher_name : '下场'
+      roomClickable = !!next
+    } else if (next && next.teacher_name) {
+      roomTitle = next.teacher_name
+      roomSub = next.remaining > 0 ? '余 ' + next.remaining : ' '
+      roomClickable = true
+    } else if (this._innerSenseOnly) {
+      roomSub = '刷脸通行'
+    }
+    this.setData({ roomTitle, roomSub, roomClickable })
   },
   _tickFromCache() {
     if (!this._targetMs) return
@@ -435,78 +449,143 @@ Page({
     }
     if (remain > 24 * 3600 * 1000) {
       const next = this.data.next
+      this.setData(
+        {
+          countdownMode: 'date',
+          nextDateLabel: next ? weekdayLabel(next.start_ts) : '',
+          countdownText: ''
+        },
+        () => this._refreshRoomCard()
+      )
+      return
+    }
+    this.setData({ countdownMode: 'tick', countdownText: formatHMS(remain) }, () => this._refreshRoomCard())
+  },
+  _startSeenPoll() {
+    if (this._seenPoll) return
+    this._seenPoll = setInterval(() => {
+      if (!app.globalData.isLogin) return
+      bridge.doorStatus(
+        (room) => {
+          cache.pubSet('doorStatus', room)
+          this._applyDoor(room)
+        },
+        () => {}
+      )
+    }, 3000)
+  },
+  _stopSeenPoll() {
+    if (this._seenPoll) {
+      clearInterval(this._seenPoll)
+      this._seenPoll = null
+    }
+  },
+  loadFaceHint() {
+    const policy = this.data.doorPolicy || (this._features && this._features.door_policy)
+    const anySense = !!(policy && policy.any_sense)
+    if (!anySense || !app.globalData.isLogin) return
+    bridge.me(
+      (u) => {
+        if (u) {
+          app.globalData.userProfile = Object.assign({}, app.globalData.userProfile || {}, u)
+        }
+        this._promptFaceIfNeeded(false)
+      },
+      () => this._promptFaceIfNeeded(false)
+    )
+  },
+  _maybePromptFace(anySense) {
+    if (!anySense || !app.globalData.isLogin) return
+    this._promptFaceIfNeeded(false)
+  },
+  loadPack() {
+    if (!app.globalData.isLogin) {
       this.setData({
-        countdownMode: 'date',
-        nextDateLabel: next ? weekdayLabel(next.start_ts) : '',
-        countdownText: ''
+        packNum: '—',
+        packLabel: '天',
+        packSub: '未开通',
+        packWarn: false
       })
       return
     }
-    this.setData({ countdownMode: 'tick', countdownText: formatHMS(remain) })
+    bridge.shopMe(
+      (s) => {
+        const remain = (s && s.session_remaining) || 0
+        if (s && s.subscription_active && s.subscription_expire_ts) {
+          const left = s.subscription_expire_ts - Date.now() / 1000
+          const d = new Date(s.subscription_expire_ts * 1000)
+          const md = pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+          if (left > 0 && left <= 7 * 86400) {
+            this.setData({
+              packNum: String(Math.max(1, Math.ceil(left / 86400))),
+              packLabel: '天',
+              packSub: md + ' 到期',
+              packWarn: true
+            })
+            return
+          }
+          if (left > 0) {
+            this.setData({
+              packNum: '∞',
+              packLabel: '订阅',
+              packSub: md + ' 到期',
+              packWarn: false
+            })
+            return
+          }
+        }
+        if (remain > 0) {
+          this.setData({
+            packNum: String(remain),
+            packLabel: '天',
+            packSub: remain <= 3 ? '将用尽' : ' ',
+            packWarn: remain <= 3
+          })
+          return
+        }
+        this.setData({
+          packNum: '0',
+          packLabel: '天',
+          packSub: '未开通',
+          packWarn: true
+        })
+      },
+      () => {}
+    )
   },
-  _shortErr(msg) {
-    const s = String(msg || '开门失败')
-    return s.length > 14 ? s.slice(0, 14) : s
-  },
-  _needLogin(next) {
-    app.requireLogin((ok) => {
-      if (ok) next()
-    })
-  },
-  noop() {},
-  _setTabBarHidden(hidden) {
-    try {
-      if (hidden) wx.hideTabBar({ animation: false })
-      else wx.showTabBar({ animation: false })
-    } catch (e) {}
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().setData({ hidden: !!hidden })
-    }
-  },
-  onOpenGate() {
-    if (this.data.gateBusy) return
-    // 仅一扇门时直接开；两扇则二次确认选择
-    const both = this.data.hasGate && this.data.hasInner
-    if (!both) {
-      const target = this.data.hasInner && !this.data.hasGate ? 'inner' : 'gate'
-      this._needLogin(() => this._requestDoor(target))
+  onDoorTap(e) {
+    const target = e.currentTarget.dataset.target === 'inner' ? 'inner' : 'gate'
+    const btn = (this.data.buttons || []).find((b) => b.target === target)
+    if (!btn || btn.busy) return
+    if (btn.status === 'open') return
+    if (btn.disabled) {
+      this._toast(btn.hint || '暂时不能开')
       return
     }
-    this.setData({ doorSheet: true })
-    this._setTabBarHidden(true)
-  },
-  closeDoorSheet() {
-    this.setData({ doorSheet: false })
-    this._setTabBarHidden(false)
-  },
-  onPickDoor(e) {
-    const target = e.currentTarget.dataset.target === 'inner' ? 'inner' : 'gate'
-    this.setData({ doorSheet: false })
-    this._setTabBarHidden(false)
+    const policy = this.data.doorPolicy || {}
+    const cfg = policy[target] || {}
+    if (cfg.sense && !this._faceEnrolled()) {
+      this._promptFaceIfNeeded(true)
+      return
+    }
     this._needLogin(() => this._requestDoor(target))
   },
-  onOpenInner() {
-    this._needLogin(() => this._requestDoor('inner'))
-  },
   _requestDoor(target) {
-    if (this.data.gateBusy) return
-    this.setData({
-      gateBusy: true,
-      gateLoadingLate: false,
-      gateError: '',
-      openMsg: ''
-    })
+    if (this._busyTarget) return
+    this._busyTarget = target
+    this._paintBusy(target, true, false)
     if (this._gateLoadTimer) clearTimeout(this._gateLoadTimer)
     this._gateLoadTimer = setTimeout(() => {
-      if (this.data.gateBusy) this.setData({ gateLoadingLate: true })
+      if (this._busyTarget === target) this._paintBusy(target, true, true)
     }, 400)
     bridge.requestDoorOpen(
       target,
       (data) => {
         if (this._gateLoadTimer) clearTimeout(this._gateLoadTimer)
-        this.setData({ gateBusy: false, gateLoadingLate: false })
+        this._busyTarget = ''
+        this._paintBusy(target, false, false)
         if (data && data.accepted) {
-          this.setData({ openMsg: data.message || '已请求，请稍候' })
+          this._toast(data.message || '正在开门')
           bridge.trackEvent('drill', 'door_open', true)
           try {
             wx.vibrateShort({ type: 'light' })
@@ -523,7 +602,7 @@ Page({
           }
           if (data.doors) {
             cache.pubSet('doorStatus', data.doors)
-            this._applyDoor(data.doors, false)
+            this._applyDoor(data.doors)
           }
         } else {
           if (data && data.reason && data.reason.indexOf('没有有效') >= 0) {
@@ -531,186 +610,50 @@ Page({
             if (uid) cache.setOpenPermit(uid, { allowed: false })
             this.setData({ permitAllowed: false })
           }
-          this.setData({
-            gateError: this._shortErr((data && data.reason) || '开门失败')
-          })
+          this._toast((data && data.reason) || '开门失败')
+          if (this._roomCache) this._applyDoor(this._roomCache)
         }
       },
       (err) => {
         if (this._gateLoadTimer) clearTimeout(this._gateLoadTimer)
+        this._busyTarget = ''
+        this._paintBusy(target, false, false)
         const hit = cache.getOpenPermit(this._uid())
         const hasPermit = !!(hit && hit.data && hit.data.allowed)
-        const netMsg = hasPermit ? '网络慢，许可仍有效' : '网络不好，请重试'
-        this.setData({
-          gateBusy: false,
-          gateLoadingLate: false,
-          gateError: this._shortErr((err && err.detail) || netMsg)
-        })
+        this._toast((err && err.detail) || (hasPermit ? '网络慢，许可仍有效' : '网络不好，请重试'))
+        if (this._roomCache) this._applyDoor(this._roomCache)
       }
     )
+  },
+  _paintBusy(target, busy, late) {
+    const buttons = (this.data.buttons || []).map((b) => {
+      if (b.target !== target) return b
+      return {
+        ...b,
+        busy,
+        loadingLate: !!late,
+        stateLabel: busy ? '正在开' : stateLabelOf(b.status, false)
+      }
+    })
+    this.setData({ buttons })
   },
   onBook() {
     this._needLogin(() => wx.navigateTo({ url: '/packageBooking/booking/booking' }))
   },
-  onWeek() {
+  onService() {
+    wx.navigateTo({ url: '/packageUser/service/service' })
+  },
+  onGuide() {
+    wx.navigateTo({ url: '/packageUser/guide/guide' })
+  },
+  onWifi() {
+    wx.navigateTo({ url: '/packageUser/wifi/wifi' })
+  },
+  onRoomCard() {
+    if (!this.data.roomClickable) return
     wx.navigateTo({ url: '/packageBooking/teachers/teachers' })
   },
-  onFace() {
-    this._needLogin(() => wx.navigateTo({ url: '/packageUser/faceEnroll/faceEnroll' }))
-  },
-  onCall() {
-    const phone = this.data.emergencyPhone
-    if (!phone) return
-    wx.makePhoneCall({ phoneNumber: phone })
-  },
-  loadWarn() {
-    if (!app.globalData.isLogin) {
-      this.setData({ warnText: '', warnLevel: '', warnProductId: 0 })
-      return
-    }
-    bridge.shopMe(
-      (s) => {
-        bridge.listProducts(
-          (plist) => {
-            const items = (plist && plist.items) || plist || []
-            const packs = (Array.isArray(items) ? items : []).filter((p) => p.kind === 'session_pack')
-            const single = packs.find((p) => (p.visit_count || 0) <= 1) || packs[0]
-            const singleFen = single ? single.price_fen : 0
-            const singleLabel = singleFen ? '¥' + (singleFen / 100).toFixed(0) + '/天' : ''
-            const remain = (s && s.session_remaining) || 0
-            let warnText = ''
-            let warnLevel = ''
-            let warnProductId = 0
-            if (remain === 1) {
-              warnText =
-                '将用尽：还剩 1 天，用完后按天付费' +
-                (singleLabel ? '（' + singleLabel + '）' : '')
-              warnLevel = 'danger'
-              warnProductId = (single && single.id) || 0
-            } else if (remain > 0 && remain <= 3) {
-              warnText =
-                '天卡还剩 ' +
-                remain +
-                ' 天，用完后按天付费' +
-                (singleLabel ? '（' + singleLabel + '）' : '')
-              warnLevel = ''
-            } else if (s && s.subscription_active && s.subscription_expire_ts) {
-              const left = s.subscription_expire_ts - Date.now() / 1000
-              if (left > 0 && left <= 7 * 86400) {
-                const d = new Date(s.subscription_expire_ts * 1000)
-                warnText =
-                  '订阅将于 ' +
-                  d.getFullYear() +
-                  '-' +
-                  pad(d.getMonth() + 1) +
-                  '-' +
-                  pad(d.getDate()) +
-                  ' 到期'
-                warnLevel = ''
-              }
-            }
-            this.setData({ warnText, warnLevel, warnProductId })
-          },
-          () => {
-            const remain = (s && s.session_remaining) || 0
-            if (remain > 0 && remain <= 3) {
-              this.setData({
-                warnText: remain === 1 ? '将用尽：还剩 1 天' : '天卡还剩 ' + remain + ' 天',
-                warnLevel: remain === 1 ? 'danger' : '',
-                warnProductId: 0
-              })
-            }
-          }
-        )
-      },
-      () => {}
-    )
-  },
-  onWarnTap() {
-    if (this.data.warnLevel !== 'danger') return
-    bridge.trackEvent('drill', 'warn_tap', true)
-    wx.navigateTo({ url: '/packageShop/shop/shop' })
-  },
-  detectNear() {
-    const sid = this._storeId()
-    bridge.listStores(
-      (res) => {
-        const items = (res && res.items) || []
-        const cur = items.find((s) => s.id === sid) || items[0]
-        if (!cur || !cur.has_location) {
-          this.setData({ nearStore: false }, () => this.refreshCta())
-          return
-        }
-        wx.getLocation({
-          type: 'gcj02',
-          success: (loc) => {
-            const d = this._haversine(loc.latitude, loc.longitude, cur.latitude, cur.longitude)
-            this.setData({ nearStore: d <= 200 }, () => this.refreshCta())
-          },
-          fail: () => this.setData({ nearStore: false }, () => this.refreshCta())
-        })
-      },
-      () => {}
-    )
-  },
-  _haversine(lat1, lng1, lat2, lng2) {
-    const toRad = (x) => (x * Math.PI) / 180
-    const R = 6371000
-    const dLat = toRad(lat2 - lat1)
-    const dLng = toRad(lng2 - lng1)
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
-    return 2 * R * Math.asin(Math.sqrt(a))
-  },
-  loadWrongHint() {
-    const last = wx.getStorageSync('lobn_last_open_ts') || 0
-    const now = Date.now()
-    wx.setStorageSync('lobn_last_open_ts', now)
-    if (!app.globalData.isLogin) {
-      this.setData({ wrongHint: '' })
-      return
-    }
-    const idle = !last || now - last > 7 * 86400000
-    if (!idle) {
-      this.setData({ wrongHint: '' })
-      return
-    }
-    bridge.learnDashboard(
-      (d) => {
-        const n = (d && d.open_wrongs) || 0
-        this.setData({ wrongHint: n > 0 ? '还有 ' + n + ' 道错题没复习' : '' })
-      },
-      () => this.setData({ wrongHint: '' })
-    )
-  },
-  goMineWrongs() {
-    wx.switchTab({ url: '/pages/user/user' })
-  },
-  refreshCta() {
-    const next = this.data.next
-    const soon = next && next.start_ts && next.start_ts * 1000 - Date.now() < 2 * 3600 * 1000
-    let mainMode = 'door'
-    if (soon) mainMode = 'countdown'
-    else if (this.data.nearStore) mainMode = 'door'
-    let ctaLabel = '开门'
-    let ctaDisabled = false
-    let ctaReason = ''
-    let ctaKind = 'open'
-    if (mainMode === 'countdown' && !this.data.nearStore && !this.data.permitAllowed) {
-      ctaLabel = '查看这场'
-      ctaKind = 'view'
-    } else if (!this.data.hasGate && !this.data.hasInner) {
-      ctaDisabled = true
-      ctaReason = '本店未配置门禁'
-    }
-    this.setData({ mainMode, ctaLabel, ctaDisabled, ctaReason, ctaKind })
-  },
-  onPrimary() {
-    if (this.data.ctaKind === 'view') {
-      this.onBook()
-      return
-    }
-    this.onOpenGate()
+  onPack() {
+    this._needLogin(() => wx.navigateTo({ url: '/packageShop/entitlement/entitlement' }))
   }
 })

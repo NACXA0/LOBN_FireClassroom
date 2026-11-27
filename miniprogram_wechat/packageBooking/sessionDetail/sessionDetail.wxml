@@ -1,0 +1,44 @@
+<view class="page page-pad">
+  <glass-back title="约课详情" />
+  <view class="net-fail" wx:if="{{netFail}}" bindtap="load">网络不太顺畅，点击刷新</view>
+
+  <block wx:elif="{{session}}">
+    <view class="sheet">
+      <view class="eyebrow">课次</view>
+      <view class="title">{{titleLabel}}</view>
+      <view class="meta">{{timeLabel}}</view>
+      <view class="tags">
+        <text class="chip-readonly">{{modeLabel}}</text>
+        <text class="chip-readonly" wx:if="{{session.free_visit}}">本场免次</text>
+      </view>
+      <view
+        class="ui-row teacher-row"
+        wx:if="{{session.teacher_name}}"
+        bindtap="goTeacher"
+        hover-class="row-press"
+      >
+        <text>{{session.teacher_name}}</text>
+        <text class="ui-chevron">›</text>
+      </view>
+      <view class="meta seats">
+        已报名 {{session.enroll_count || 0}} / {{session.capacity || 0}}
+        <text wx:if="{{session.remaining > 0}}"> · 余 {{session.remaining}}</text>
+      </view>
+    </view>
+
+    <view class="cta-inline">
+      <button
+        class="primary-btn"
+        hover-class="button-click"
+        loading="{{busyLate}}"
+        disabled="{{busy || ctaDisabled}}"
+        bindtap="onEnroll"
+      >{{ctaLabel}}</button>
+      <view class="form-error" wx:if="{{disabledReason && ctaDisabled}}">{{disabledReason}}</view>
+      <view class="form-error" wx:elif="{{formError}}">
+        {{formError}}<text class="buy-link" wx:if="{{needBuy}}" bindtap="goShop"> 去购买</text>
+      </view>
+    </view>
+  </block>
+  <login-drawer />
+</view>

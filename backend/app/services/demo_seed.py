@@ -30,6 +30,7 @@ from app.security.staff_auth import (
     ROLE_ADMIN,
     ROLE_MANAGER,
     ROLE_OPS,
+    ROLE_TEACHER,
     create_staff_token,
     load_principal_for_account,
     normalize_phone,
@@ -38,22 +39,31 @@ from app.security.staff_auth import (
 from app.services import stores as stores_svc
 
 # 开发态固定示例手机号（登录用 persona 名或手机号）
-DEMO_ADMIN_PHONE = "13800000001"
+# 13000000001：一人具备管理员 + 店长 + 运维能力 + 教师（主示例）
+DEMO_ALL_PHONE = "13000000001"
+DEMO_ADMIN_PHONE = DEMO_ALL_PHONE
 DEMO_MANAGER_PHONE = "13800000002"
 DEMO_OPS_PHONE = "13800000003"
+DEMO_TEACHER_PHONE = "13800000004"
+# 兼容旧文档 / 旧数据
+DEMO_ADMIN_PHONE_LEGACY = "13800000001"
 
 DEMO_PERSONAS = {
     "admin": {"phone": DEMO_ADMIN_PHONE, "label": "管理员", "role": "admin"},
+    "all": {"phone": DEMO_ALL_PHONE, "label": "全集", "role": "admin"},
     "manager": {"phone": DEMO_MANAGER_PHONE, "label": "店长", "role": "manager"},
     "ops": {"phone": DEMO_OPS_PHONE, "label": "运维", "role": "ops"},
+    "teacher": {"phone": DEMO_TEACHER_PHONE, "label": "教师", "role": "teacher"},
     "店长": {"phone": DEMO_MANAGER_PHONE, "label": "店长", "role": "manager"},
     "运维": {"phone": DEMO_OPS_PHONE, "label": "运维", "role": "ops"},
     "管理员": {"phone": DEMO_ADMIN_PHONE, "label": "管理员", "role": "admin"},
+    "教师": {"phone": DEMO_TEACHER_PHONE, "label": "教师", "role": "teacher"},
+    "13800000001": {"phone": DEMO_ADMIN_PHONE_LEGACY, "label": "管理员", "role": "admin"},
 }
 
 
 def ensure_demo_admin_phones() -> None:
-    """保留钩子：管理员识别见 staff_auth.is_admin_phone（开发固定 13800000001）。"""
+    """保留钩子：管理员识别见 staff_auth.is_admin_phone（开发固定 13000000001）。"""
     return
 
 
@@ -95,6 +105,12 @@ async def ensure_demo_stores(session: AsyncSession) -> list[Store]:
         first.service_phones = first.service_phones or '[{"label":"前台","phone":"13800001111"}]'
         first.has_gate = True
         first.has_inner = True
+        first.gate_tap = True
+        first.gate_sense = False
+        first.gate_op = "or"
+        first.inner_tap = False
+        first.inner_sense = True
+        first.inner_op = "or"
         session.add(first)
         room = await session.get(Room, first.room_id)
         if room and room.name != first.name:
@@ -114,6 +130,12 @@ async def ensure_demo_stores(session: AsyncSession) -> list[Store]:
         address_short="北城店",
         has_gate=True,
         has_inner=True,
+        gate_tap=True,
+        gate_sense=False,
+        gate_op="or",
+        inner_tap=False,
+        inner_sense=True,
+        inner_op="or",
         emergency_phone="119",
         wifi_ssid="LOBN-Beicheng",
         wifi_password="lobn-demo",
@@ -155,8 +177,59 @@ async def _ensure_role(session: AsyncSession, account_id: int, store_id: int, ro
     session.add(StaffStoreRole(account_id=account_id, store_id=store_id, role=role))
 
 
+async def _ensure_demo_teacher(
+    session: AsyncSession,
+    stores: list[Store],
+    *,
+    phone: str,
+    name: str = "示例教师",
+) -> Teacher:
+    """StaffAccount + Teacher(phone) + 门店绑定。"""
+    from app.models import TeacherStoreBind
+
+    phone_n = normalize_phone(phone)
+    await _ensure_account(session, phone_n)
+    t = (await session.exec(select(Teacher).where(Teacher.phone == phone_n))).first()
+    if t is None:
+        sid = int(stores[0].id or 0) if stores else 0
+        t = Teacher(
+            phone=phone_n,
+            name=name,
+            title="消操教员",
+            kind="resident",
+            status="active",
+            enabled=True,
+            featured=True,
+            bio="开发示例教师",
+            school_id=sid,
+            grade="讲师",
+        )
+        session.add(t)
+        await session.flush()
+    else:
+        if t.status != "active":
+            t.status = "active"
+        t.enabled = True
+        if not (t.name or "").strip():
+            t.name = name
+        session.add(t)
+    for s in stores[:2]:
+        sid = int(s.id or 0)
+        bind = (
+            await session.exec(
+                select(TeacherStoreBind).where(
+                    TeacherStoreBind.teacher_id == int(t.id or 0),
+                    TeacherStoreBind.store_id == sid,
+                )
+            )
+        ).first()
+        if bind is None:
+            session.add(TeacherStoreBind(teacher_id=int(t.id or 0), store_id=sid))
+    return t
+
+
 async def ensure_demo_staff(session: AsyncSession) -> dict:
-    """注入三角色：管理员（平台）、店长（南城）、运维（南城）。北城另配店长保证一店一长。"""
+    """注入：13000000001 全集身份；另保留单角色店长/运维/教师号。"""
     if settings.is_prod:
         return {"skipped": True}
     ensure_demo_admin_phones()
@@ -164,17 +237,31 @@ async def ensure_demo_staff(session: AsyncSession) -> dict:
     if len(stores) < 1:
         return {"stores": 0}
 
-    admin = await _ensure_account(session, DEMO_ADMIN_PHONE)
+    # 主示例：管理员 + 各店店长 + 南城运维角色数据 + 教师
+    all_acc = await _ensure_account(session, DEMO_ALL_PHONE)
+    await _ensure_account(session, DEMO_ADMIN_PHONE_LEGACY)
     manager = await _ensure_account(session, DEMO_MANAGER_PHONE)
     ops = await _ensure_account(session, DEMO_OPS_PHONE)
+    teacher_only = await _ensure_demo_teacher(
+        session, stores, phone=DEMO_TEACHER_PHONE, name="专职教师"
+    )
+    teacher_all = await _ensure_demo_teacher(
+        session, stores, phone=DEMO_ALL_PHONE, name="示例教师"
+    )
 
     store_south = stores[0]
     store_north = stores[1] if len(stores) > 1 else None
 
-    # 一店一店长：南城 → 示例店长；北城 → 若无店长则也挂到示例店长（演示多店切换）
+    # 全集号：每店店长（管理员本身也可临席店长；显式角色便于 store_ids）
+    for s in stores:
+        await _ensure_role(session, int(all_acc.id or 0), int(s.id or 0), ROLE_MANAGER)
+    # 南城再挂运维角色会覆盖店长（一店一角色）→ 运维放在北城（若有），否则仅靠管理员能力
+    if store_north:
+        await _ensure_role(session, int(all_acc.id or 0), int(store_north.id or 0), ROLE_OPS)
+
+    # 单角色示例号
     await _ensure_role(session, int(manager.id or 0), int(store_south.id or 0), ROLE_MANAGER)
     if store_north:
-        # 北城若已有其他店长则不覆盖；否则示例店长兼管便于切店演示
         other = (
             await session.exec(
                 select(StaffStoreRole).where(
@@ -192,7 +279,12 @@ async def ensure_demo_staff(session: AsyncSession) -> dict:
     return {
         "stores": [{"id": s.id, "name": s.name} for s in stores],
         "accounts": {
-            "admin": {"phone": DEMO_ADMIN_PHONE, "id": admin.id, "role": "admin"},
+            "all": {
+                "phone": DEMO_ALL_PHONE,
+                "id": all_acc.id,
+                "roles": ["admin", "manager", "ops", "teacher"],
+                "teacher_id": teacher_all.id,
+            },
             "manager": {
                 "phone": DEMO_MANAGER_PHONE,
                 "id": manager.id,
@@ -205,11 +297,28 @@ async def ensure_demo_staff(session: AsyncSession) -> dict:
                 "role": "ops",
                 "stores": [store_south.id],
             },
+            "teacher": {
+                "phone": DEMO_TEACHER_PHONE,
+                "id": teacher_only.id,
+                "role": ROLE_TEACHER,
+                "stores": [s.id for s in stores[:2]],
+            },
         },
         "personas": [
-            {"key": "admin", "phone": DEMO_ADMIN_PHONE, "label": "管理员"},
+            {
+                "key": "admin",
+                "phone": DEMO_ALL_PHONE,
+                "label": "全集（管理/店长/运维/教师）",
+                "stores": [s.id for s in stores],
+            },
             {"key": "manager", "phone": DEMO_MANAGER_PHONE, "label": "店长", "stores": [s.id for s in stores]},
             {"key": "ops", "phone": DEMO_OPS_PHONE, "label": "运维", "stores": [store_south.id]},
+            {
+                "key": "teacher",
+                "phone": DEMO_TEACHER_PHONE,
+                "label": "教师",
+                "stores": [s.id for s in stores[:2]],
+            },
         ],
     }
 
@@ -410,7 +519,7 @@ async def ensure_demo_bundle(session: AsyncSession) -> dict:
 
 
 async def token_for_demo_persona(session: AsyncSession, persona: str) -> str:
-    """开发登录：admin / manager / ops（或中文别名 / 手机号）。"""
+    """开发登录：admin / manager / ops / teacher（或中文别名 / 手机号）。"""
     ensure_demo_admin_phones()
     await ensure_demo_staff(session)
     key = (persona or "admin").strip()
@@ -420,24 +529,27 @@ async def token_for_demo_persona(session: AsyncSession, persona: str) -> str:
         phone = normalize_phone(key)
     phone = normalize_phone(phone)
 
-    if phone == normalize_phone(DEMO_ADMIN_PHONE) or (
-        phone in {normalize_phone(x) for x in (settings.admin_phones or []) if x}
+    acc = (await session.exec(select(StaffAccount).where(StaffAccount.phone == phone))).first()
+    if acc is None and (
+        phone == normalize_phone(DEMO_ALL_PHONE)
+        or phone == normalize_phone(DEMO_ADMIN_PHONE_LEGACY)
+        or phone in {normalize_phone(x) for x in (settings.admin_phones or []) if x}
     ):
-        acc = (await session.exec(select(StaffAccount).where(StaffAccount.phone == phone))).first()
+        # 管理员号尚未落库时仍可签发（兼容旧流程）
         return create_staff_token(
             sub=phone,
             is_admin=True,
-            account_id=acc.id if acc else None,
+            account_id=None,
             store_roles={},
             active_store_id=None,
             phone=phone,
             legacy=False,
         )
-
-    acc = (await session.exec(select(StaffAccount).where(StaffAccount.phone == phone))).first()
     if acc is None:
         raise ValueError("示例账号不存在，请先启动服务注入 demo（START.sh → 开发 → 注入示例数据）")
     principal = await load_principal_for_account(session, acc)
+    if principal.is_admin:
+        principal.active_store_id = None
     return token_for_principal(principal)
 
 
@@ -445,23 +557,26 @@ def demo_personas_public() -> list[dict]:
     return [
         {
             "key": "admin",
-            "phone": DEMO_ADMIN_PHONE,
-            "label": "管理员",
-            "hint": "平台：门店 / 店长 / 系统（无单店店务）",
+            "phone": DEMO_ALL_PHONE,
+            "label": "全集（管理/店长/运维/教师）",
             "role": ROLE_ADMIN,
         },
         {
             "key": "manager",
             "phone": DEMO_MANAGER_PHONE,
             "label": "店长",
-            "hint": "南城（及北城）店务：预约、商品、人员",
             "role": ROLE_MANAGER,
         },
         {
             "key": "ops",
             "phone": DEMO_OPS_PHONE,
             "label": "运维",
-            "hint": "南城现场：开门、日常",
             "role": ROLE_OPS,
+        },
+        {
+            "key": "teacher",
+            "phone": DEMO_TEACHER_PHONE,
+            "label": "教师",
+            "role": ROLE_TEACHER,
         },
     ]

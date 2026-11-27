@@ -1,0 +1,27 @@
+<view class="page page-pad">
+  <glass-back title="老师" />
+  <view class="net-fail" wx:if="{{netFail}}" bindtap="load">网络不太顺畅，点击刷新</view>
+
+  <block wx:elif="{{teacher}}">
+    <view class="sheet profile">
+      <image class="av" src="{{teacher.avatar_url || '/logo.png'}}" mode="aspectFill" />
+      <view class="name">{{teacher.name}}</view>
+      <view class="meta" wx:if="{{teacher.title || teacher.grade}}">
+        {{teacher.grade}}{{teacher.title ? ' · ' + teacher.title : ''}}
+      </view>
+      <view class="meta" wx:if="{{teacher.subjects}}">{{teacher.subjects}}</view>
+      <view class="bio" wx:if="{{teacher.bio}}">{{teacher.bio}}</view>
+    </view>
+
+    <view class="cta-inline">
+      <button
+        class="primary-btn"
+        hover-class="button-click"
+        disabled="{{busy || !chatOpen}}"
+        bindtap="onChat"
+      >聊天</button>
+      <view class="form-error" wx:if="{{!chatOpen && chatReason}}">{{chatReason}}</view>
+    </view>
+  </block>
+  <login-drawer />
+</view>

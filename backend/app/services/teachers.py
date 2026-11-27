@@ -14,7 +14,21 @@ from app.services.site_settings import TZ, local_dt
 _OCCUPY_STATUSES = ("booked", "active", "pending_confirm")
 
 
+def chat_availability(t: Teacher) -> tuple[bool, str]:
+    """学员能否发起师生聊天；关闭时返回可读原因（勿用「暂无」）。"""
+    status = getattr(t, "status", "") or "active"
+    enabled = bool(getattr(t, "enabled", True))
+    if enabled and status == "active":
+        return True, ""
+    if status == "invited":
+        return False, "教师资料未完善，暂未开放聊天"
+    if not enabled or status == "disabled":
+        return False, "教师已停用，暂未开放聊天"
+    return False, "暂未开放聊天"
+
+
 def teacher_public(t: Teacher) -> dict:
+    open_chat, reason = chat_availability(t)
     return {
         "id": t.id,
         "name": t.name,
@@ -22,7 +36,13 @@ def teacher_public(t: Teacher) -> dict:
         "avatar_url": t.avatar_url,
         "kind": t.kind,
         "bio": t.bio,
+        "phone": getattr(t, "phone", "") or "",
+        "subjects": getattr(t, "subjects", "") or "",
+        "grade": getattr(t, "grade", "") or "讲师",
+        "status": getattr(t, "status", "") or "active",
         "featured": bool(t.featured),
+        "chat_open": open_chat,
+        "chat_disabled_reason": reason,
     }
 
 

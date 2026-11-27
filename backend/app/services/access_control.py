@@ -13,7 +13,7 @@ from app.config import settings
 # START.sh / 运维可写此文件覆盖配置：内容 "1"/"0"/"true"/"false"
 CONSOLE_FLAG = "admin_console.enabled"
 
-ROLE_KEYS = ("admin", "manager", "ops")
+ROLE_KEYS = ("admin", "manager", "ops", "teacher")
 
 
 def _tz() -> ZoneInfo:
@@ -83,6 +83,10 @@ def role_key_for_principal(principal) -> str:
         return "manager"
     if any(r == "manager" for r in roles.values()):
         return "manager"
+    if getattr(principal, "in_teacher_console", False) or (
+        getattr(principal, "is_teacher", False) and not roles
+    ):
+        return "teacher"
     return "ops"
 
 

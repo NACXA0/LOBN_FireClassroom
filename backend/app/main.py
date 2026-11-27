@@ -17,12 +17,15 @@ from app.routers import (
     admin,
     auth,
     booking,
+    course_sessions,
     door_request,
     events,
     face,
     grants,
+    handouts_api,
     learn,
     marketing,
+    messaging_api,
     pay,
     print_api,
     rank,
@@ -87,6 +90,9 @@ app.include_router(learn.router)
 app.include_router(rank.router)
 app.include_router(print_api.router)
 app.include_router(events.router)
+app.include_router(course_sessions.router)
+app.include_router(messaging_api.router)
+app.include_router(handouts_api.router)
 app.include_router(admin.router)
 
 # 上传文件公开只读

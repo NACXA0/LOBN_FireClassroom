@@ -42,7 +42,6 @@ Page({
     const logged = !!(app.globalData.isLogin && app.globalData.accessToken)
     this.setData({ isLogin: logged, netFail: false })
     if (!logged) {
-      // 延后登录：先展示锁定预览，不静默拉会话
       this.setData({ ctaLabel: '微信登录' })
       return
     }
@@ -127,7 +126,11 @@ Page({
           nickname: n,
           need_nickname: false
         })
-        this.setData({ nickname: n, nicknameDraft: n, needNickname: false })
+        this.setData({
+          nickname: n,
+          nicknameDraft: n,
+          needNickname: false
+        })
         wx.showToast({ title: '已更新昵称', icon: 'success' })
       },
       () => wx.showToast({ title: '保存失败', icon: 'none' })

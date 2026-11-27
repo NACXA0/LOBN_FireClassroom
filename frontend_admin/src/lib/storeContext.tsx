@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ApiError, getActiveStoreId, setActiveStoreId as persistActiveStoreId } from '@/lib/api'
+import {
+  ApiError,
+  getActiveStoreId,
+  getAsConsole,
+  setActiveStoreId as persistActiveStoreId,
+  setAsConsole as persistAsConsole,
+} from '@/lib/api'
 import { cachedGet, clear as clearQueryCache } from '@/lib/query'
 import { clearStaffMe, fetchStaffMe, isPlatformConsole, type StaffMe } from '@/lib/staff'
 
@@ -11,6 +17,10 @@ export type StoreOption = {
 type StoreContextValue = {
   activeStoreId: number | null
   setActiveStoreId: (id: number | null) => void
+  /** 进入教师控制台（一人多身份时） */
+  enterTeacherConsole: () => void
+  /** 回到平台端（管理员） */
+  enterPlatformConsole: () => void
   stores: StoreOption[]
   me: StaffMe | null
   loading: boolean
@@ -21,15 +31,22 @@ const StoreContext = createContext<StoreContextValue | null>(null)
 /**
  * 选当前工作上下文：
  * - 管理员/legacy：默认平台端（null）；仅在用户主动进入某店时带 as_store_id
+ * - as_console=teacher：不进门店
  * - 店长/运维：落在有权限的店
  */
 function pickStoreId(me: StaffMe, items: StoreOption[]): number | null {
   const ids = new Set(items.map((store) => store.id))
   const saved = getActiveStoreId()
+  if (getAsConsole() === 'teacher' || me.console === 'teacher') return null
 
   if (me.is_admin || me.legacy) {
     // 平台端无门店概念；只有显式保存过的店才进入门店端
     if (saved != null && ids.has(saved)) return saved
+    return null
+  }
+
+  // 纯教师：不进门店端
+  if (me.is_teacher && !me.can_store_ops && !Object.keys(me.store_roles || {}).length) {
     return null
   }
 
@@ -111,30 +128,56 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const setActiveStoreId = useCallback((id: number | null) => {
-    if (id === getActiveStoreId()) return
-    const ticket = ++switchSeq.current
-    persistActiveStoreId(id)
-    setActiveId(id)
+  const refreshMe = useCallback((ticket: number) => {
     clearQueryCache()
     void clearStaffMe(true)
       .then((next) => {
         if (switchSeq.current === ticket) setMe(next)
       })
       .catch(() => {
-        if (id != null && !canSelectStore(me, id)) {
-          persistActiveStoreId(null)
-          setActiveId(null)
-        }
         void clearStaffMe(true).then((next) => {
           if (switchSeq.current === ticket) setMe(next)
         })
       })
-  }, [me])
+  }, [])
+
+  const setActiveStoreId = useCallback((id: number | null) => {
+    if (id === getActiveStoreId() && getAsConsole() == null) return
+    const ticket = ++switchSeq.current
+    persistAsConsole(null)
+    persistActiveStoreId(id)
+    setActiveId(id)
+    refreshMe(ticket)
+  }, [refreshMe])
+
+  const enterTeacherConsole = useCallback(() => {
+    if (getAsConsole() === 'teacher' && getActiveStoreId() == null) return
+    const ticket = ++switchSeq.current
+    persistAsConsole('teacher')
+    setActiveId(null)
+    refreshMe(ticket)
+  }, [refreshMe])
+
+  const enterPlatformConsole = useCallback(() => {
+    if (getActiveStoreId() == null && getAsConsole() == null) return
+    const ticket = ++switchSeq.current
+    persistAsConsole(null)
+    persistActiveStoreId(null)
+    setActiveId(null)
+    refreshMe(ticket)
+  }, [refreshMe])
 
   const value = useMemo(
-    () => ({ activeStoreId, setActiveStoreId, stores, me, loading }),
-    [activeStoreId, setActiveStoreId, stores, me, loading],
+    () => ({
+      activeStoreId,
+      setActiveStoreId,
+      enterTeacherConsole,
+      enterPlatformConsole,
+      stores,
+      me,
+      loading,
+    }),
+    [activeStoreId, setActiveStoreId, enterTeacherConsole, enterPlatformConsole, stores, me, loading],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

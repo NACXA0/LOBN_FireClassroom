@@ -1,15 +1,18 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
+  BookOpen,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock3,
   FileText,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   MapPin,
+  MessageSquare,
   Package,
   PanelLeft,
   ScrollText,
@@ -26,7 +29,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { clearToken } from '@/lib/api'
 import { clear as clearQueryCache } from '@/lib/query'
-import { isPlatformConsole, type StaffMe } from '@/lib/staff'
+import { roleLabel, staffDisplayName } from '@/lib/labels'
+import { clearStaffMe, isPlatformConsole, isTeacherConsole, type StaffMe } from '@/lib/staff'
 import { canSelectStore, storeActingLabel, useStore } from '@/lib/storeContext'
 import { cn } from '@/lib/utils'
 
@@ -43,20 +47,37 @@ type NavGroup = {
   items: NavItem[]
 }
 
-/** 门店端：预约/学员等。平台端：门店开通/系统。 */
-const storeOps = (m: StaffMe) => !!m.can_store_ops
+/** 门店端：约课/学员等。平台端：门店开通/系统。教师：独立控制台。 */
+const storeOps = (m: StaffMe) => !!m.can_store_ops && !isTeacherConsole(m)
 const platform = (m: StaffMe) => isPlatformConsole(m)
+const teacher = (m: StaffMe) => isTeacherConsole(m)
+const notTeacher = (m: StaffMe) => !isTeacherConsole(m)
 
-/** 管理员：门店开通、店长、系统。店长/运维：本店运营。 */
+/** 管理员：门店开通、店长、系统。店长/运维：本店运营。教师：六个入口。 */
 const nav: NavGroup[] = [
   {
     label: '工作台',
-    items: [{ to: '/', label: '概览', icon: LayoutDashboard, show: () => true }],
+    items: [
+      { to: '/teacher', label: '概览', icon: LayoutDashboard, show: teacher },
+      { to: '/', label: '概览', icon: LayoutDashboard, show: notTeacher },
+    ],
+  },
+  {
+    label: '教学',
+    items: [
+      { to: '/teacher/schedule', label: '我的时间', icon: Clock3, show: teacher },
+      { to: '/teacher/courses', label: '约课', icon: CalendarDays, show: teacher },
+      { to: '/teacher/handouts', label: '课件', icon: BookOpen, show: teacher },
+      { to: '/teacher/chats', label: '学员会话', icon: MessageSquare, show: teacher },
+      { to: '/teacher/stores', label: '门店', icon: Store, show: teacher },
+    ],
   },
   {
     label: '教室',
     items: [
-      { to: '/bookings', label: '预约', icon: CalendarDays, show: storeOps },
+      { to: '/courses', label: '约课', icon: CalendarDays, show: storeOps },
+      { to: '/chats', label: '到店会话', icon: MessageSquare, show: storeOps },
+      { to: '/bookings', label: '预约(旧)', icon: CalendarDays, show: storeOps },
       { to: '/store', label: '本店', icon: Store, show: storeOps },
     ],
   },
@@ -69,7 +90,8 @@ const nav: NavGroup[] = [
         to: '/staff',
         label: '店员',
         icon: UserCog,
-        show: (m) => !!(m.can_manage_staff || m.can_assign_manager || m.can_assign_ops),
+        show: (m) =>
+          notTeacher(m) && !!(m.can_manage_staff || m.can_assign_manager || m.can_assign_ops),
         labelFor: (m) =>
           m.can_assign_manager && !m.can_assign_ops ? '店长' : '店员',
       },
@@ -115,14 +137,12 @@ const MAX_W = 360
 const DEFAULT_W = 240
 const ICON_W = 72
 
-function roleLabel(me: StaffMe, storeId: number | null) {
-  if (isPlatformConsole(me)) return '管理员'
-  if (storeId != null) return storeActingLabel(me, storeId) || '店员'
-  const role = me.staff_role
-  if (role === 'manager') return '店长'
-  if (role === 'ops') return '运维'
-  if (role === 'admin') return '管理员'
-  return '店员'
+function identityLabel(me: StaffMe, storeId: number | null) {
+  if (isTeacherConsole(me) || isPlatformConsole(me) || storeId == null) {
+    return staffDisplayName(me) || roleLabel(me.staff_role)
+  }
+  const storeRole = storeActingLabel(me, storeId)
+  return storeRole || staffDisplayName(me)
 }
 
 function readWidth() {
@@ -133,7 +153,8 @@ function readWidth() {
 
 export function Layout() {
   const navigate = useNavigate()
-  const { activeStoreId, setActiveStoreId, stores, me, loading } = useStore()
+  const { activeStoreId, setActiveStoreId, enterTeacherConsole, enterPlatformConsole, stores, me, loading } =
+    useStore()
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1')
   const [width, setWidth] = useState(readWidth)
   const dragging = useRef(false)
@@ -145,19 +166,26 @@ export function Layout() {
     : []
 
   const current = activeStoreId != null ? stores.find((store) => store.id === activeStoreId) : undefined
-  const role = me ? roleLabel(me, activeStoreId ?? null) : loading ? '加载中…' : ''
+  const role = me ? identityLabel(me, activeStoreId ?? null) : loading ? '加载中…' : ''
   const isPlatform = !!(me && isPlatformConsole(me))
+  const isTeacher = !!(me && isTeacherConsole(me))
   const canReturnPlatform = !!(me && (me.is_admin || me.legacy))
+  const canEnterTeacher = !!(me && me.is_teacher && me.teacher_id)
   const triggerTitle = me
-    ? isPlatform
-      ? '平台管理员'
-      : `${current?.name || '门店'} · ${role}`
+    ? isTeacher
+      ? '教师控制台'
+      : isPlatform
+        ? '平台管理员'
+        : `${current?.name || '门店'} · ${role}`
     : loading
       ? '加载中…'
       : '未登录'
   const asideW = collapsed ? ICON_W : width
-  /** 有门店名单即可打开下拉；管理员用它切出平台端进入某店身份。 */
-  const canSwitchStore = !!(me && (stores.length > 0 || canReturnPlatform))
+  /** 多身份可切换：平台 / 门店 / 教师；纯教师无其它身份则不下拉 */
+  const canSwitchStore = !!(
+    me &&
+    (stores.length > 0 || canReturnPlatform || (canEnterTeacher && (canReturnPlatform || Object.keys(me.store_roles || {}).length > 0)))
+  )
 
   function logout() {
     clearToken()
@@ -237,12 +265,20 @@ export function Layout() {
                 {collapsed ? (
                   isPlatform ? (
                     <Shield size={18} className="text-amber-200" />
+                  ) : isTeacher ? (
+                    <GraduationCap size={18} className="text-white" />
                   ) : (
                     <PanelLeft size={18} className="text-white" />
                   )
                 ) : (
                   <>
-                    {isPlatform ? <Shield size={16} className="shrink-0 text-amber-200" /> : <Store size={16} className="shrink-0 text-white" />}
+                    {isPlatform ? (
+                      <Shield size={16} className="shrink-0 text-amber-200" />
+                    ) : isTeacher ? (
+                      <GraduationCap size={16} className="shrink-0 text-white" />
+                    ) : (
+                      <Store size={16} className="shrink-0 text-white" />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span
                         className={cn(
@@ -250,7 +286,7 @@ export function Layout() {
                           isPlatform ? 'text-amber-50' : 'text-white',
                         )}
                       >
-                        {isPlatform ? '平台管理员' : current?.name || '门店'}
+                        {isPlatform ? '平台管理员' : isTeacher ? '教师控制台' : current?.name || '门店'}
                       </span>
                       <span
                         className={cn(
@@ -258,7 +294,7 @@ export function Layout() {
                           isPlatform ? 'text-amber-100/70' : 'text-[var(--sidebar-muted)]',
                         )}
                       >
-                        {isPlatform ? '管理员端 · 无门店' : role}
+                        {isPlatform ? '管理员端 · 无门店' : isTeacher ? '约课 · 课件 · 会话' : role}
                       </span>
                     </span>
                     <ChevronDown size={14} className="shrink-0 text-[var(--sidebar-muted)]" />
@@ -271,13 +307,11 @@ export function Layout() {
                   sideOffset={6}
                   className="z-50 max-h-80 min-w-[15rem] overflow-y-auto rounded-xl border border-[var(--border)] bg-white p-1 text-sm text-[var(--text)] shadow-xl"
                 >
-                  <div className="px-2.5 py-1.5 text-[11px] text-[var(--muted)]">
-                    {isPlatform ? '进入门店身份' : '切换门店 / 身份'}
-                  </div>
+                  <div className="px-2.5 py-1.5 text-[11px] text-[var(--muted)]">切换控制台 / 门店</div>
                   {canReturnPlatform ? (
                     <DropdownMenu.Item
                       onSelect={() => {
-                        setActiveStoreId(null)
+                        enterPlatformConsole()
                         navigate('/')
                       }}
                       className={cn(
@@ -289,9 +323,24 @@ export function Layout() {
                       {isPlatform ? <Check size={14} /> : null}
                     </DropdownMenu.Item>
                   ) : null}
+                  {canEnterTeacher ? (
+                    <DropdownMenu.Item
+                      onSelect={() => {
+                        enterTeacherConsole()
+                        navigate('/teacher')
+                      }}
+                      className={cn(
+                        'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 outline-none data-[highlighted]:bg-[var(--primary-soft)]',
+                        isTeacher && 'text-[var(--primary)]',
+                      )}
+                    >
+                      <span className="min-w-0 truncate font-medium">教师控制台</span>
+                      {isTeacher ? <Check size={14} /> : null}
+                    </DropdownMenu.Item>
+                  ) : null}
                   {stores.map((store) => {
                     const allowed = canSelectStore(me, store.id)
-                    const selected = !isPlatform && store.id === activeStoreId
+                    const selected = !isPlatform && !isTeacher && store.id === activeStoreId
                     const identity = me ? storeActingLabel(me, store.id) : ''
                     return (
                       <DropdownMenu.Item
@@ -337,6 +386,14 @@ export function Layout() {
                 ) : (
                   <Store size={18} className="text-white" />
                 )
+              ) : isTeacher ? (
+                <div className="flex items-start gap-2">
+                  <GraduationCap size={16} className="mt-0.5 shrink-0 text-white" />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-white">教师控制台</div>
+                    <div className="truncate text-[11px] text-[var(--sidebar-muted)]">约课 · 课件 · 会话</div>
+                  </div>
+                </div>
               ) : isPlatform ? (
                 <div className="flex items-start gap-2">
                   <Shield size={16} className="mt-0.5 shrink-0 text-amber-200" />
@@ -370,7 +427,7 @@ export function Layout() {
                         <NavLink
                           key={item.to}
                           to={item.to}
-                          end={item.to === '/'}
+                          end={item.to === '/' || item.to === '/teacher'}
                           title={label}
                           className={({ isActive }) =>
                             cn(

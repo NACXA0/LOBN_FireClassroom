@@ -1,0 +1,156 @@
+<view class="page page-pad">
+  <glass-back title="套餐与订阅" />
+  <view class="status-card {{statusWarn ? 'warn' : ''}}">
+    <view class="status-kicker">当前资格</view>
+    <view class="status-row">
+      <text class="status-num">{{statusNum}}</text>
+      <view class="status-meta">
+        <text class="status-label">{{statusLabel}}</text>
+        <text class="status-warn" wx:if="{{statusWarn}}">将用尽</text>
+      </view>
+    </view>
+    <view class="meta" wx:if="{{statusSub}}">{{statusSub}}</view>
+  </view>
+  <view class="meta tip-block">{{tip}}</view>
+
+  <view class="section" wx:if="{{subsPrimary.length}}">订阅</view>
+  <view
+    class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
+    wx:for="{{subsPrimary}}"
+    wx:key="key"
+    data-key="{{item.key}}"
+    bindtap="onSelect"
+    hover-class="row-press"
+  >
+    <view class="pkg-row">
+      <view class="pkg-info">
+        <view class="title">{{item.title}}</view>
+        <view class="meta">{{item.valid_days}} 天 · 每日 {{item.dailyLabel}}</view>
+        <view
+          class="store-hint"
+          wx:if="{{item.storesUnavailable}}"
+          data-id="{{item.id}}"
+          catchtap="goStoresInfo"
+        >{{item.storesUnavailable}} 个门店不可用 ›</view>
+      </view>
+      <view class="price">¥{{item.priceYuan}}</view>
+    </view>
+  </view>
+  <view class="text-link more-link" wx:if="{{subsMore.length}}" bindtap="toggleMoreSubs" hover-class="row-press">
+    {{showMoreSubs ? '收起' : '更多订阅'}}
+  </view>
+  <block wx:if="{{showMoreSubs}}">
+    <view
+      class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
+      wx:for="{{subsMore}}"
+      wx:key="key"
+      data-key="{{item.key}}"
+      bindtap="onSelect"
+      hover-class="row-press"
+    >
+      <view class="pkg-row">
+        <view class="pkg-info">
+          <view class="title">{{item.title}}</view>
+          <view class="meta">{{item.valid_days}} 天 · 每日 {{item.dailyLabel}}</view>
+        </view>
+        <view class="price">¥{{item.priceYuan}}</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="section" wx:if="{{packsCoursePrimary.length}}">课程套餐</view>
+  <view
+    class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
+    wx:for="{{packsCoursePrimary}}"
+    wx:key="key"
+    data-key="{{item.key}}"
+    bindtap="onSelect"
+    hover-class="row-press"
+  >
+    <view class="pkg-row">
+      <view class="pkg-info">
+        <view class="title">{{item.title}}</view>
+        <view class="meta">{{item.valid_days}} 天 · {{item.courseLabel}}</view>
+        <view
+          class="store-hint"
+          wx:if="{{item.storesUnavailable}}"
+          data-id="{{item.id}}"
+          catchtap="goStoresInfo"
+        >{{item.storesUnavailable}} 个门店不可用 ›</view>
+      </view>
+      <view class="price">¥{{item.priceYuan}}</view>
+    </view>
+  </view>
+  <view class="text-link more-link" wx:if="{{packsCourseMore.length}}" bindtap="toggleMoreCourse" hover-class="row-press">
+    {{showMoreCourse ? '收起' : '更多课程套餐'}}
+  </view>
+  <block wx:if="{{showMoreCourse}}">
+    <view
+      class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
+      wx:for="{{packsCourseMore}}"
+      wx:key="key"
+      data-key="{{item.key}}"
+      bindtap="onSelect"
+      hover-class="row-press"
+    >
+      <view class="pkg-row">
+        <view class="pkg-info">
+          <view class="title">{{item.title}}</view>
+          <view class="meta">{{item.valid_days}} 天 · {{item.courseLabel}}</view>
+        </view>
+        <view class="price">¥{{item.priceYuan}}</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="section" wx:if="{{packsPrimary.length || packsMore.length}}">天卡</view>
+  <view
+    class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
+    wx:for="{{packsPrimary}}"
+    wx:key="key"
+    data-key="{{item.key}}"
+    bindtap="onSelect"
+    hover-class="row-press"
+  >
+    <view class="pkg-row">
+      <view class="pkg-info">
+        <view class="title">{{item.title}}</view>
+        <view class="meta">{{item.visit_count}} 天 · {{sessionTip}}</view>
+        <view
+          class="store-hint"
+          wx:if="{{item.storesUnavailable}}"
+          data-id="{{item.id}}"
+          catchtap="goStoresInfo"
+        >{{item.storesUnavailable}} 个门店不可用 ›</view>
+      </view>
+      <view class="price">¥{{item.priceYuan}}</view>
+    </view>
+  </view>
+  <view class="text-link more-link" wx:if="{{packsMore.length}}" bindtap="toggleMore" hover-class="row-press">
+    {{showMore ? '收起' : '更多天卡'}}
+  </view>
+  <block wx:if="{{showMore}}">
+    <view
+      class="sheet pkg {{selectedKey === item.key ? 'on' : ''}}"
+      wx:for="{{packsMore}}"
+      wx:key="key"
+      data-key="{{item.key}}"
+      bindtap="onSelect"
+      hover-class="row-press"
+    >
+      <view class="pkg-row">
+        <view class="pkg-info">
+          <view class="title">{{item.title}}</view>
+          <view class="meta">{{item.visit_count}} 天</view>
+        </view>
+        <view class="price">¥{{item.priceYuan}}</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="cta-inline">
+    <button class="primary-btn" hover-class="button-click" loading="{{loadingLate}}" disabled="{{busy}}" bindtap="onBuy">购买</button>
+    <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
+  </view>
+  <login-drawer />
+</view>

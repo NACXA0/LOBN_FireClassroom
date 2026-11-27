@@ -10,7 +10,14 @@
   padding: 40rpx 36rpx;
   box-shadow: 0 8rpx 32rpx rgba(36, 86, 184, 0.08);
 }
+.brand {
+  font-size: 24rpx;
+  letter-spacing: 0.2em;
+  color: #8a97ab;
+  text-transform: uppercase;
+}
 .title {
+  margin-top: 8rpx;
   font-size: 40rpx;
   font-weight: 600;
   color: #1a2b4a;
@@ -21,12 +28,8 @@
   color: #6b7a90;
   line-height: 1.5;
 }
-.actor,
-.ticket {
-  margin-top: 20rpx;
-  font-size: 24rpx;
-  color: #2456b8;
-  word-break: break-all;
+.phone-btn {
+  margin-top: 48rpx;
 }
 .error {
   margin-top: 20rpx;

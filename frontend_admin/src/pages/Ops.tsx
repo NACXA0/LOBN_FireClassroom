@@ -69,7 +69,7 @@ export function OpsPage() {
     <div className="space-y-5">
       <PageHeader
         title="系统运维"
-        description="生产运行状态与备份。示例数据注入/清除请使用服务器 START.sh 开发菜单。"
+        description="运行状态与备份"
       />
 
       <div className="grid gap-4 stagger sm:grid-cols-2 lg:grid-cols-4">

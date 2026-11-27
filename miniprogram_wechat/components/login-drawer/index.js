@@ -9,9 +9,7 @@ Component({
     busy: false,
     busyLate: false,
     error: '',
-    appName: '消防教室',
-    needNickStep: false,
-    nicknameDraft: ''
+    appName: '消防教室'
   },
   lifetimes: {
     attached() {
@@ -24,9 +22,7 @@ Component({
           agreed: show ? false : this.data.agreed,
           shake: false,
           busy: false,
-          busyLate: false,
-          needNickStep: false,
-          nicknameDraft: ''
+          busyLate: false
         })
       })
     },
@@ -40,10 +36,6 @@ Component({
     noop() {},
     onClose() {
       if (this.data.busy) return
-      if (this.data.needNickStep) {
-        loginGate.close(true)
-        return
-      }
       loginGate.close(false)
     },
     onToggleAgree() {
@@ -75,17 +67,9 @@ Component({
           bridge.me(
             (u) => {
               if (app && app.globalData) app.globalData.userProfile = u
-              const need = !!(u && (u.need_nickname || !u.nickname || u.nickname === '微信用户'))
-              this.setData({
-                busy: false,
-                busyLate: false,
-                needNickStep: need,
-                nicknameDraft: need ? '' : (u && u.nickname) || ''
-              })
-              if (!need) {
-                wx.showToast({ title: '登录成功' })
-                loginGate.close(true)
-              }
+              this.setData({ busy: false, busyLate: false })
+              wx.showToast({ title: '登录成功' })
+              loginGate.close(true)
             },
             () => {
               this.setData({ busy: false, busyLate: false })
@@ -101,31 +85,6 @@ Component({
             error: (err && err.detail) || '登录失败'
           })
         }
-      )
-    },
-    onNickInput(e) {
-      this.setData({ nicknameDraft: (e.detail && e.detail.value) || '' })
-    },
-    onNickConfirm() {
-      const name = (this.data.nicknameDraft || '').trim()
-      if (!name) {
-        this.setData({ error: '请点输入框使用微信昵称' })
-        return
-      }
-      bridge.updateProfile(
-        { nickname: name },
-        (me) => {
-          const app = getApp()
-          if (app && app.globalData) {
-            app.globalData.userProfile = Object.assign({}, app.globalData.userProfile || {}, me || {}, {
-              nickname: (me && me.nickname) || name,
-              need_nickname: false
-            })
-          }
-          wx.showToast({ title: '登录成功' })
-          loginGate.close(true)
-        },
-        () => this.setData({ error: '昵称保存失败' })
       )
     }
   }

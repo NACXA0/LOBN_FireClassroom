@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from tests.helpers_shop import buy_visits
+from tests.helpers_shop import buy_visits, store_path
 from sqlmodel import select
 
 from app.db import session_factory
@@ -39,14 +39,14 @@ async def test_board_has_server_ts_and_countdown(client):
     sh = {"Authorization": f"Bearer {staff}"}
     t = (
         await client.post(
-            "/api/admin/teachers",
+            store_path("/api/admin/teachers"),
             headers=sh,
             json={"name": "王老师", "kind": "resident", "featured": True},
         )
     ).json()
     start = time.time() + 3600
     await client.post(
-        "/api/admin/teacher-shifts",
+        store_path("/api/admin/teacher-shifts"),
         headers=sh,
         json={
             "teacher_id": t["id"],
@@ -57,7 +57,7 @@ async def test_board_has_server_ts_and_countdown(client):
         },
     )
     await client.post(
-        f"/api/admin/teachers/{t['id']}/presence",
+        store_path(f"/api/admin/teachers/{t['id']}/presence"),
         headers=sh,
         json={"on_site": True},
     )
@@ -79,7 +79,7 @@ async def test_capacity_concurrent_one_seat(client):
     await _prep_policy(client, staff)
     t = (
         await client.post(
-            "/api/admin/teachers",
+            store_path("/api/admin/teachers"),
             headers=sh,
             json={"name": "满老师", "kind": "guest"},
         )
@@ -87,7 +87,7 @@ async def test_capacity_concurrent_one_seat(client):
     start = time.time() + 7200
     end = start + 1800
     await client.post(
-        "/api/admin/teacher-shifts",
+        store_path("/api/admin/teacher-shifts"),
         headers=sh,
         json={
             "teacher_id": t["id"],
@@ -151,7 +151,7 @@ async def test_pending_confirm_ttl_releases_seat(client):
     )
     t = (
         await client.post(
-            "/api/admin/teachers",
+            store_path("/api/admin/teachers"),
             headers=sh,
             json={"name": "占老师"},
         )
@@ -159,7 +159,7 @@ async def test_pending_confirm_ttl_releases_seat(client):
     start = time.time() + 7200
     end = start + 1800
     await client.post(
-        "/api/admin/teacher-shifts",
+        store_path("/api/admin/teacher-shifts"),
         headers=sh,
         json={
             "teacher_id": t["id"],

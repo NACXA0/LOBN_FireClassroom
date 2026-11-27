@@ -48,6 +48,13 @@ class Store(SQLModel, table=True):
     service_qr_url: str = ""
     has_gate: bool = True
     has_inner: bool = True
+    # 每扇门原子开门：点按 / 识别；两项都开时 op=or|and
+    gate_tap: bool = True
+    gate_sense: bool = False
+    gate_op: str = "or"
+    inner_tap: bool = False
+    inner_sense: bool = True
+    inner_op: str = "or"
     wifi_ssid: str = ""
     wifi_password: str = ""
     wifi_connect_enabled: bool = False
@@ -60,6 +67,16 @@ class Store(SQLModel, table=True):
     enabled: bool = True
     sort_order: int = 0
     created_at: float = Field(default_factory=time.time)
+
+
+class DoorSighting(SQLModel, table=True):
+    """门口识别目击：AND 模式点按前须有短时目击（TTL 由业务层判断）。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    store_id: int = Field(index=True)
+    target: str = Field(default="gate", index=True)  # gate|inner
+    user_id: int = Field(index=True)
+    seen_at: float = Field(default_factory=time.time, index=True)
 
 
 class Booking(SQLModel, table=True):
@@ -236,7 +253,7 @@ class SiteSettings(SQLModel, table=True):
     service_qr_url: str = ""
     guide_body: str = (
         '[{"title":"预约","body":"选择日期与时段后提交。有订阅优先用订阅；否则扣 1 次次卡。"},'
-        '{"title":"开门","body":"大门在首页点开。里门默认识别人脸后由总控自动开。"},'
+        '{"title":"开门","body":"大门在首页点开。里门默认识别刷脸后开。"},'
         '{"title":"Wi-Fi","body":"到店后打开「我的 → Wi-Fi」查看名称与密码，或一键连接。"},'
         '{"title":"人脸与验券","body":"人脸只用于门禁。内部券在「验券」输入码核销后获得次卡或订阅。"},'
         '{"title":"附近餐厅","body":"出教室沿路边走约 3 分钟，可见多家快餐与简餐。","image_url":"","latitude":0,"longitude":0,"location_name":""},'
@@ -467,15 +484,19 @@ class PrintJob(SQLModel, table=True):
 
 
 class Teacher(SQLModel, table=True):
-    """常驻 / 空降老师；在场状态见 TeacherPresence。"""
+    """全局教师身份（按手机号一份）；店关系见 TeacherStoreBind。"""
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    school_id: int = Field(default=1, index=True)
+    school_id: int = Field(default=1, index=True)  # 兼容旧数据；授权以 Bind 为准
+    phone: str = Field(default="", index=True)  # 与 StaffAccount 一对一
     name: str = Field(index=True)
     title: str = ""
     avatar_url: str = ""
     kind: str = Field(default="resident", index=True)  # resident|guest
     bio: str = ""
+    subjects: str = ""  # 科目短文
+    grade: str = Field(default="讲师", index=True)  # 助教|讲师|高级
+    status: str = Field(default="active", index=True)  # invited|active|disabled
     featured: bool = False
     enabled: bool = True
     created_at: float = Field(default_factory=time.time)
@@ -691,3 +712,150 @@ class SensorAlert(SQLModel, table=True):
     ack_pending_pull: bool = Field(default=False, index=True)
     created_at: float = Field(default_factory=time.time, index=True)
     updated_at: float = Field(default_factory=time.time)
+
+
+class TeacherStoreBind(SQLModel, table=True):
+    """店长把教师加到本店；无绑定则不能对该店约课/发课件。"""
+
+    __table_args__ = (UniqueConstraint("teacher_id", "store_id", name="uq_teacher_store_bind"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    teacher_id: int = Field(index=True)
+    store_id: int = Field(index=True)
+    created_at: float = Field(default_factory=time.time)
+
+
+class TeacherStoreFavorite(SQLModel, table=True):
+    """教师个人置顶已绑定门店；不授权。"""
+
+    __table_args__ = (UniqueConstraint("teacher_id", "store_id", name="uq_teacher_store_fav"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    teacher_id: int = Field(index=True)
+    store_id: int = Field(index=True)
+    created_at: float = Field(default_factory=time.time)
+
+
+class CourseSession(SQLModel, table=True):
+    """约课：教师申请 → 店长确认 → 学员报名。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    teacher_id: int = Field(index=True)
+    store_id: int = Field(index=True)
+    room_id: int = Field(index=True)
+    start_ts: float = Field(index=True)
+    end_ts: float = Field(index=True)
+    mode: str = Field(default="scheduled", index=True)  # quorum|scheduled
+    capacity: int = 12
+    min_enroll: int = 1  # quorum 最少人数
+    quorum_deadline_ts: float = 0.0  # quorum 成团截止
+    free_visit: bool = False  # 店长标免次
+    status: str = Field(default="pending", index=True)  # pending|open|confirmed|cancelled|done
+    title: str = ""
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class CourseEnrollment(SQLModel, table=True):
+    """学员报名约课；同一学员同一课次唯一。"""
+
+    __table_args__ = (UniqueConstraint("session_id", "user_id", name="uq_course_enroll"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    session_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    entitlement_id: Optional[int] = Field(default=None, index=True)
+    free_visit: bool = False
+    status: str = Field(default="enrolled", index=True)  # enrolled|cancelled|refunded
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class ChatThread(SQLModel, table=True):
+    """客服 / 师生对话线程。"""
+
+    __table_args__ = (
+        UniqueConstraint("kind", "user_id", "peer_id", name="uq_chat_thread_peer"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str = Field(index=True)  # store_cs|teacher
+    user_id: int = Field(index=True)  # 学员
+    peer_id: int = Field(index=True)  # store_id 或 teacher_id
+    last_message_at: float = Field(default=0.0, index=True)
+    created_at: float = Field(default_factory=time.time)
+
+
+class ChatMessage(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    thread_id: int = Field(index=True)
+    sender_role: str = Field(index=True)  # user|staff|teacher|system
+    sender_id: int = Field(default=0, index=True)
+    body: str = ""
+    meta_json: str = "{}"  # 时段申请等
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class VisitPermitLog(SQLModel, table=True):
+    """店员确认到店：扣次或免次后写 Grant 的审计。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    store_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    staff_actor: str = ""
+    free_visit: bool = False
+    reason: str = ""
+    entitlement_id: Optional[int] = Field(default=None, index=True)
+    grant_id: str = Field(default="", index=True)
+    window_start: float = 0.0
+    window_end: float = 0.0
+    created_at: float = Field(default_factory=time.time, index=True)
+
+
+class Handout(SQLModel, table=True):
+    """教师课件（多份）；不属于门店教材库。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    teacher_id: int = Field(index=True)
+    title: str = Field(index=True)
+    retain_until: float = Field(default=0.0, index=True)  # 0 = 长期
+    created_at: float = Field(default_factory=time.time, index=True)
+    updated_at: float = Field(default_factory=time.time, index=True)
+
+
+class HandoutBlock(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    handout_id: int = Field(index=True)
+    kind: str = Field(index=True)  # file|text|image
+    text_body: str = ""
+    file_key: str = ""  # handouts/{teacher_id}/{sha256}
+    file_name: str = ""
+    mime: str = ""
+    sha256: str = Field(default="", index=True)
+    sort_order: int = 0
+    created_at: float = Field(default_factory=time.time)
+
+
+class HandoutPublish(SQLModel, table=True):
+    """课件在某店某时段的可见发布。"""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    handout_id: int = Field(index=True)
+    store_id: int = Field(index=True)
+    start_ts: float = Field(index=True)
+    end_ts: float = Field(index=True)
+    visibility: str = Field(index=True)  # lobby|onsite|qr
+    qr_token: str = Field(default="", index=True)
+    created_at: float = Field(default_factory=time.time)
+
+
+class HandoutFavorite(SQLModel, table=True):
+    """学员或教师星标课件。"""
+
+    __table_args__ = (
+        UniqueConstraint("owner_kind", "owner_id", "handout_id", name="uq_handout_fav"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_kind: str = Field(index=True)  # user|teacher
+    owner_id: int = Field(index=True)
+    handout_id: int = Field(index=True)
+    created_at: float = Field(default_factory=time.time)

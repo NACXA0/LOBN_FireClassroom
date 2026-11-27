@@ -17,12 +17,7 @@ export function CommerceTab({ s, patch }: { s: Settings; patch: SettingsPatch })
         onChange={(v) => patch({ refund_fee_percent: v })}
       />
       <div>
-        <FieldLabel>支付模拟（只读）</FieldLabel>
-        <Input value={s.pay_simulate ? '开启' : '关闭'} readOnly disabled />
-        <p className="mt-1 text-xs text-[var(--muted)]">由服务端环境决定，不可在此修改。</p>
-      </div>
-      <div>
-        <FieldLabel>微信支付已配置（只读）</FieldLabel>
+        <FieldLabel>微信支付</FieldLabel>
         <Input value={s.pay_configured ? '已配置' : '未配置'} readOnly disabled />
       </div>
     </Card>

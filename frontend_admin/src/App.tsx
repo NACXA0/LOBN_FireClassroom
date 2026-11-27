@@ -2,17 +2,19 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
 import { getToken } from '@/lib/api'
-import { fetchStaffMe, isPlatformConsole, type StaffMe } from '@/lib/staff'
+import { fetchStaffMe, isPlatformConsole, isTeacherConsole, type StaffMe } from '@/lib/staff'
 import { StoreProvider, useStore } from '@/lib/storeContext'
 import { ActivityPage } from '@/pages/Activity'
 import { BookingsPage } from '@/pages/Bookings'
 import { CampaignsPage } from '@/pages/Campaigns'
+import { CourseSessionsPage } from '@/pages/CourseSessions'
 import { LoginPage } from '@/pages/Login'
 import { OpsPage } from '@/pages/Ops'
 import { OrdersPage } from '@/pages/Orders'
 import { OverviewPage } from '@/pages/Overview'
 import { SessionsPage } from '@/pages/Sessions'
 import { SettingsPage } from '@/pages/Settings'
+import { StoreChatsPage, StoreChatDetailPage } from '@/pages/StoreChats'
 import { TeachersPage } from '@/pages/Teachers'
 import { UsersPage } from '@/pages/Users'
 import { LearnPage } from '@/pages/Learn'
@@ -26,6 +28,14 @@ import { StoreProfilePage } from '@/pages/StoreProfile'
 import { StoresPage } from '@/pages/Stores'
 import { TeacherDetailPage } from '@/pages/TeacherDetail'
 import { UserDetailPage } from '@/pages/UserDetail'
+import { TeacherHomePage } from '@/pages/teacher/TeacherHome'
+import { TeacherSchedulePage } from '@/pages/teacher/TeacherSchedule'
+import { TeacherCoursesPage } from '@/pages/teacher/TeacherCourses'
+import { TeacherHandoutsPage } from '@/pages/teacher/TeacherHandouts'
+import { TeacherChatsPage } from '@/pages/teacher/TeacherChats'
+import { TeacherChatDetailPage } from '@/pages/teacher/TeacherChatDetail'
+import { TeacherStoresPage } from '@/pages/teacher/TeacherStores'
+import { TeacherProfilePage } from '@/pages/teacher/TeacherProfile'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   if (!getToken()) return <Navigate to="/login" replace />
@@ -68,6 +78,10 @@ function canStaffPage(m: StaffMe) {
   return !!(m.legacy || m.can_manage_staff || m.can_assign_manager || m.can_assign_ops)
 }
 
+function canTeacher(m: StaffMe) {
+  return isTeacherConsole(m)
+}
+
 function Gate({
   allow,
   children,
@@ -79,6 +93,13 @@ function Gate({
   if (me === undefined) return <p className="text-[var(--muted)]">加载中…</p>
   if (!me || !allow(me)) return <Navigate to="/" replace />
   return children
+}
+
+function HomeRedirect() {
+  const me = useGateMe()
+  if (me === undefined) return <p className="text-[var(--muted)]">加载中…</p>
+  if (me && isTeacherConsole(me)) return <Navigate to="/teacher" replace />
+  return <OverviewPage />
 }
 
 export default function App() {
@@ -95,7 +116,18 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<OverviewPage />} />
+        <Route index element={<HomeRedirect />} />
+        <Route path="teacher" element={<Gate allow={canTeacher}><TeacherHomePage /></Gate>} />
+        <Route path="teacher/schedule" element={<Gate allow={canTeacher}><TeacherSchedulePage /></Gate>} />
+        <Route path="teacher/courses" element={<Gate allow={canTeacher}><TeacherCoursesPage /></Gate>} />
+        <Route path="teacher/handouts" element={<Gate allow={canTeacher}><TeacherHandoutsPage /></Gate>} />
+        <Route path="teacher/chats" element={<Gate allow={canTeacher}><TeacherChatsPage /></Gate>} />
+        <Route path="teacher/chats/:id" element={<Gate allow={canTeacher}><TeacherChatDetailPage /></Gate>} />
+        <Route path="teacher/stores" element={<Gate allow={canTeacher}><TeacherStoresPage /></Gate>} />
+        <Route path="teacher/profile" element={<Gate allow={canTeacher}><TeacherProfilePage /></Gate>} />
+        <Route path="courses" element={<Gate allow={canStoreOps}><CourseSessionsPage /></Gate>} />
+        <Route path="chats" element={<Gate allow={canStoreOps}><StoreChatsPage /></Gate>} />
+        <Route path="chats/:id" element={<Gate allow={canStoreOps}><StoreChatDetailPage /></Gate>} />
         <Route path="bookings" element={<Gate allow={canStoreOps}><BookingsPage /></Gate>} />
         <Route path="orders" element={<Gate allow={canStoreOps}><OrdersPage /></Gate>} />
         <Route path="product-orders" element={<Gate allow={canStoreOps}><ProductOrdersPage /></Gate>} />

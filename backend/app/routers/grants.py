@@ -8,10 +8,18 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db import get_session
 from app.models import CenterHeartbeat, Room
-from app.schemas import DoorConsumeBody, DoorReportBody, FaceCompleteBody, GrantAckBody, HeartbeatBody
+from app.schemas import (
+    DoorConsumeBody,
+    DoorReportBody,
+    DoorSightingBody,
+    FaceCompleteBody,
+    GrantAckBody,
+    HeartbeatBody,
+)
 from app.security.hmac_auth import request_room_id, request_store_id, require_cloud_hmac
 from app.services import alerts as alert_svc
-from app.services import door_queue, face_staging, site_settings
+from app.services import door_policy as door_pol
+from app.services import door_queue, face_staging, site_settings, stores as stores_svc
 from app.services.classroom import apply_door_status, room_public_dict
 from app.services.grants import ack_grant, pending_grants
 
@@ -154,13 +162,54 @@ async def door_request_consume(
     return {"ok": True, "status": row.status, "result": row.result, "grant_id": row.grant_id}
 
 
+@router.post("/door/sighting")
+async def door_sighting(
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+    body_bytes: bytes = Depends(require_cloud_hmac),
+):
+    """总控上报门口识别目击（AND 模式点按前使用，TTL 15s）。"""
+    body = DoorSightingBody.model_validate_json(body_bytes or b"{}")
+    store_id = request_store_id(request)
+    tgt = body.target if body.target in ("gate", "inner") else "gate"
+    store = await stores_svc.get_store(session, store_id, allow_disabled=True)
+    cfg = door_pol.door_cfg(store, tgt)
+    if not cfg.get("sense"):
+        return {"ok": True, "recorded": False, "reason": "此门未启用识别"}
+    row = await door_pol.record_sighting(
+        session, store_id=store_id, target=tgt, user_id=int(body.user_id)
+    )
+    return {
+        "ok": True,
+        "recorded": True,
+        "target": tgt,
+        "user_id": body.user_id,
+        "seen_at": row.seen_at,
+        "ttl_sec": door_pol.SIGHTING_TTL_SEC,
+        "face_pulses": bool(cfg.get("face_pulses")),
+    }
+
+
 @router.get("/settings")
 async def internal_settings(
+    request: Request,
     session: AsyncSession = Depends(get_session),
     _body: bytes = Depends(require_cloud_hmac),
 ):
     row = await site_settings.get_or_create(session)
-    return site_settings.public_dict(row)
+    data = site_settings.public_dict(row)
+    store = await stores_svc.get_store(session, request_store_id(request), allow_disabled=True)
+    policy = door_pol.store_door_policy(store)
+    data["door_policy"] = policy
+    # 兼容旧字段：按本店策略合成，供旧版总控读取
+    data["button_open_enabled"] = bool(policy["tap_targets"])
+    data["face_auto_open"] = bool(
+        policy["gate"].get("face_pulses") or policy["inner"].get("face_pulses")
+    )
+    data["require_face_to_open"] = False
+    data["gate"] = policy["gate"]
+    data["inner"] = policy["inner"]
+    return data
 
 
 @router.post("/center/heartbeat")

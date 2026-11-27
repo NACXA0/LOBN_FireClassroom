@@ -113,6 +113,9 @@ async def run_maintenance_once() -> None:
         d = await cleanup_admin_events()
         factory = session_factory()
         async with factory() as session:
+            from app.services import course_session as course_session_svc
+
+            await course_session_svc.process_quorum_deadlines(session)
             life = await booking_lifecycle.advance_booking_statuses(session)
             expired = await booking.expire_pending_confirm(session)
             soon = await outbox.enqueue_class_soon(session)

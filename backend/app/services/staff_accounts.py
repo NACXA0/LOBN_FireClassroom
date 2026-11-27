@@ -144,7 +144,7 @@ async def bind_openid_and_login(
     phone: str | None = None,
     request: Request | None = None,
 ) -> tuple[str, dict]:
-    """openid 已绑直接登录；未绑则需 phone 且在管理员列表或已许可账号中。"""
+    """已绑定 openid → 直接登录；首次须 phone 匹配/登记账号并写入手机号与 openid。"""
     if not openid:
         raise HTTPException(400, "缺少 openid")
 
@@ -156,6 +156,7 @@ async def bind_openid_and_login(
     rows = await session.exec(select(StaffAccount).where(StaffAccount.openid == openid))
     account = rows.first()
     if account is not None:
+        # 再次登录只认微信 openid；手机号仅首次登记
         principal = await load_principal_for_account(session, account)
         token = await _issue(principal)
         return token, {
@@ -168,7 +169,7 @@ async def bind_openid_and_login(
         }
 
     if not phone:
-        return "", {"need_phone": True}
+        return "", {"need_phone": True, "message": "首次登录请授权手机号"}
 
     phone_n = normalize_phone(phone)
     rows = await session.exec(select(StaffAccount).where(StaffAccount.phone == phone_n))

@@ -47,9 +47,6 @@ export function SettingsPage() {
     setMsg('')
     try {
       const body = {
-        button_open_enabled: s.button_open_enabled,
-        face_auto_open: s.face_auto_open,
-        require_face_to_open: s.require_face_to_open,
         grant_window_lead_sec: s.grant_window_lead_sec,
         open_minute_start: s.open_minute_start,
         open_minute_end: s.open_minute_end,
@@ -99,7 +96,6 @@ export function SettingsPage() {
     <div className="space-y-5">
       <PageHeader
         title="系统设置"
-        description="管理端开关见 START.sh 运维菜单；管理员/店长/运维开启时段在 config.yaml 的 staff_access_windows。"
         actions={
           <Button disabled={saving} onClick={() => void save()}>
             {saving ? '保存中…' : '保存全部'}

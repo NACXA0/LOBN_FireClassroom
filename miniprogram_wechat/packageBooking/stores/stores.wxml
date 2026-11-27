@@ -1,36 +1,43 @@
 <view class="page page-pad">
-  <glass-back title="门店" />
-  <view class="meta loc-hint" wx:if="{{locHint}}">{{locHint}}</view>
-  <view class="sheet store-list">
+  <glass-back title="选择门店" />
+
+  <view class="store-list">
     <view
-      class="ui-row store-row"
+      class="store-card {{item.current ? 'on' : ''}}"
       wx:for="{{stores}}"
       wx:key="id"
       data-id="{{item.id}}"
       bindtap="onSelect"
       hover-class="row-press"
     >
-      <view class="store-main">
+      <view class="pick {{item.current ? 'on' : ''}}">
+        <text wx:if="{{item.current}}">✓</text>
+      </view>
+      <view class="store-body">
         <view class="name-line">
           <text class="name">{{item.name}}</text>
           <text class="dist" wx:if="{{item.distanceLabel}}">{{item.distanceLabel}}</text>
         </view>
-        <view class="meta addr">{{item.address || item.address_short}}</view>
-        <view
-          class="text-link map-link"
-          wx:if="{{item.has_location}}"
-          data-id="{{item.id}}"
-          catchtap="onOpenMap"
-          hover-class="row-press"
-        >地图</view>
+        <text class="addr" wx:if="{{item.address || item.address_short}}">{{item.address || item.address_short}}</text>
       </view>
-      <text class="check" wx:if="{{item.current}}">✓</text>
+      <view
+        class="map-btn"
+        wx:if="{{item.has_location}}"
+        data-id="{{item.id}}"
+        catchtap="onOpenMap"
+        hover-class="row-press"
+      >
+        <image class="map-ico" src="/pages/static/icon/guide.png" mode="aspectFit" />
+        <text class="map-t">地图</text>
+      </view>
     </view>
   </view>
 
-  <view class="sheet market" wx:if="{{qrUrl}}">
-    <view class="sec-title">添加客服</view>
-    <view class="meta">扫码或长按识别二维码</view>
+  <view class="qr-block" wx:if="{{qrUrl}}">
+    <view class="qr-head">
+      <image class="qr-head-ico" src="/pages/static/icon/phone.png" mode="aspectFit" />
+      <text class="qr-head-t">客服</text>
+    </view>
     <image
       class="qr"
       src="{{qrUrl}}"
@@ -38,6 +45,6 @@
       show-menu-by-longpress
       bindlongpress="onSaveQr"
     />
-    <button class="primary-btn" hover-class="button-click" bindtap="onSaveQr">保存二维码</button>
+    <button class="ghost-btn" hover-class="button-click" bindtap="onSaveQr">保存二维码</button>
   </view>
 </view>

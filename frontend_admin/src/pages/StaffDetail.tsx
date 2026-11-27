@@ -4,8 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PrivateNote } from '@/components/PrivateNote'
 import { TagEditor } from '@/components/TagEditor'
 import { Button, FieldLabel, PageHeader, Section, Segmented } from '@/components/ui'
-import { ACL_CAPABILITIES, roleLabel as aclRoleLabel, type AclRole } from '@/lib/acl'
+import { ACL_CAPABILITIES, type AclRole } from '@/lib/acl'
 import { api } from '@/lib/api'
+import { maskPhone, roleLabel } from '@/lib/labels'
 import { fetchStaffMe, type StaffMe } from '@/lib/staff'
 
 type Role = { id: number; store_id: number; role: string }
@@ -19,12 +20,6 @@ type Account = {
 type Store = { id: number; name: string }
 
 const selectCls = 'w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm'
-
-function roleLabel(role: string) {
-  if (role === 'manager') return '店长'
-  if (role === 'ops') return '运维'
-  return role
-}
 
 export function StaffDetailPage() {
   const { id = '' } = useParams()
@@ -140,7 +135,7 @@ export function StaffDetailPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={account?.phone || (id ? `店员 #${id}` : '店员')}
+        title={account ? maskPhone(account.phone) : id ? `店员 #${id}` : '店员'}
         actions={
           <Button variant="outline" asChild>
             <Link to="/staff">返回</Link>
@@ -153,7 +148,7 @@ export function StaffDetailPage() {
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-[var(--muted)]">手机</dt>
-                <dd>{account?.phone || '—'}</dd>
+                <dd>{account ? maskPhone(account.phone) : '—'}</dd>
               </div>
               <div>
                 <dt className="text-[var(--muted)]">微信</dt>
@@ -167,7 +162,7 @@ export function StaffDetailPage() {
                 <dt className="text-[var(--muted)]">生效角色</dt>
                 <dd>
                   {effectiveRoles.length
-                    ? effectiveRoles.map((r) => aclRoleLabel(r)).join(' · ')
+                    ? effectiveRoles.map((r) => roleLabel(r)).join(' · ')
                     : '无'}
                 </dd>
               </div>

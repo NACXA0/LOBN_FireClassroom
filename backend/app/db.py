@@ -132,6 +132,12 @@ _USER_EXTRA_COLS = {
 
 _STORE_EXTRA_COLS = {
     "hmac_secret": "TEXT NOT NULL DEFAULT ''",
+    "gate_tap": "INTEGER NOT NULL DEFAULT 1",
+    "gate_sense": "INTEGER NOT NULL DEFAULT 0",
+    "gate_op": "TEXT NOT NULL DEFAULT 'or'",
+    "inner_tap": "INTEGER NOT NULL DEFAULT 0",
+    "inner_sense": "INTEGER NOT NULL DEFAULT 1",
+    "inner_op": "TEXT NOT NULL DEFAULT 'or'",
 }
 
 _FACE_EXTRA_COLS = {
@@ -140,6 +146,13 @@ _FACE_EXTRA_COLS = {
 
 _PRINT_EXTRA_COLS = {
     "store_id": "INTEGER NOT NULL DEFAULT 1",
+}
+
+_TEACHER_EXTRA_COLS = {
+    "phone": "TEXT NOT NULL DEFAULT ''",
+    "subjects": "TEXT NOT NULL DEFAULT ''",
+    "grade": "TEXT NOT NULL DEFAULT '讲师'",
+    "status": "TEXT NOT NULL DEFAULT 'active'",
 }
 
 
@@ -325,6 +338,17 @@ async def _migrate_sqlite(conn) -> None:
     except Exception:
         logger.exception("invoicerequest 迁移跳过")
 
+    try:
+        trows = await conn.execute(text("PRAGMA table_info(teacher)"))
+        texisting = {r[1] for r in trows.fetchall()}
+        if texisting:
+            for col, ddl in _TEACHER_EXTRA_COLS.items():
+                if col not in texisting:
+                    await conn.execute(text(f"ALTER TABLE teacher ADD COLUMN {col} {ddl}"))
+                    logger.info("迁移: teacher.{} 已添加", col)
+    except Exception:
+        logger.exception("teacher 迁移跳过")
+
     # 订阅出站唯一键（旧库 create_all 后补索引）
     try:
         await conn.execute(
@@ -347,6 +371,25 @@ async def _migrate_sqlite(conn) -> None:
             await conn.execute(text(ddl))
         except Exception:
             logger.exception("索引迁移跳过: {}", ddl)
+
+
+async def _migrate_door_policy(session) -> None:
+    """把旧全站 button_open / face_auto 落到各店门策略（仅工厂默认店）。"""
+    from app.models import SiteSettings, Store
+    from app.services import door_policy as door_pol
+    from app.services import site_settings as settings_svc
+
+    cfg = await settings_svc.get_or_create(session)
+    rows = list((await session.exec(select(Store))).all())
+    dirty = False
+    for store in rows:
+        if door_pol.migrate_store_from_site(store, cfg):
+            session.add(store)
+            dirty = True
+            logger.info("迁移: store {} 门策略自全站开关", store.id)
+    if dirty:
+        await session.commit()
+    # 旧字段保留只读兼容，不再作为运行时权威
 
 
 async def init_db() -> None:
@@ -373,6 +416,7 @@ async def init_db() -> None:
             )
             await session.commit()
         await stores_svc.ensure_default_store(session)
+        await _migrate_door_policy(session)
 
 
 async def get_session() -> AsyncGenerator[AsyncSession, None]:

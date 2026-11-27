@@ -1,25 +1,26 @@
 <view class="page">
   <view class="card">
-    <view class="title">店员登录</view>
-    <view class="desc">{{message}}</view>
-    <view wx:if="{{actor}}" class="actor">{{actor}}</view>
-    <view wx:if="{{ticketId}}" class="ticket">登录码 {{ticketId}}</view>
-    <view wx:if="{{error}}" class="error">{{error}}</view>
+    <view class="brand">消防教室</view>
+    <view class="title">工作台</view>
+    <view class="desc" wx:if="{{message}}">{{message}}</view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
 
-    <button wx:if="{{!done && !needPhone}}" class="btn" loading="{{busy}}" bindtap="tryLogin">
-      微信登录
-    </button>
-
+    <!-- 首次：授权手机号即完成注册/绑定；之后仅按微信 openid 登录 -->
     <button
       wx:if="{{needPhone && !done}}"
-      class="btn"
+      class="btn phone-btn"
       open-type="getPhoneNumber"
       bindgetphonenumber="onGetPhone"
       loading="{{busy}}"
+      disabled="{{busy}}"
     >
-      授权手机号并绑定
+      授权手机号并登录
     </button>
 
-    <view wx:if="{{done}}" class="ok">完成。后台若在轮询登录码，将自动进入。</view>
+    <button wx:if="{{!done && !needPhone && error}}" class="btn" loading="{{busy}}" bindtap="tryLogin">
+      重试
+    </button>
+
+    <view wx:if="{{done}}" class="ok">登录成功，请返回电脑</view>
   </view>
 </view>

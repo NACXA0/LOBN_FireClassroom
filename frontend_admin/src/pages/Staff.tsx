@@ -8,6 +8,7 @@ import { PrivateNote } from '@/components/PrivateNote'
 import { TagCell, TagEditor, useTagMap } from '@/components/TagEditor'
 import { Button, FieldLabel, Input, Modal, PageHeader, Segmented } from '@/components/ui'
 import { api } from '@/lib/api'
+import { maskPhone, roleLabel } from '@/lib/labels'
 import { fetchStaffMe, type StaffMe } from '@/lib/staff'
 import { useStore } from '@/lib/storeContext'
 
@@ -23,12 +24,6 @@ type Store = { id: number; name: string }
 
 const selectCls = 'w-full rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm'
 const PAGE_SIZE = 20
-
-function roleLabel(role: string) {
-  if (role === 'manager') return '店长'
-  if (role === 'ops') return '运维'
-  return role
-}
 
 export function StaffPage() {
   const { activeStoreId } = useStore()
@@ -175,27 +170,19 @@ export function StaffPage() {
     <div className="space-y-4">
       <PageHeader
         title={canAssignManager && !canAssignOps ? '店长' : '店员'}
-        description={
-          canAssignManager && !canAssignOps
-            ? '一店一店长。平台管理员在配置文件 admin_phones，与门店身份无关。'
-            : canAssignOps
-              ? '为本店配置运维账号。'
-              : '店员许可'
-        }
         actions={<Button onClick={() => setOpen(true)}>许可手机号</Button>}
       />
       {canAssignManager && platformAdmins.length > 0 && roleFilter !== 'manager' && roleFilter !== 'ops' ? (
         <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 px-4 py-3">
-          <div className="mb-2 text-sm font-medium text-amber-950">平台管理员（与门店无关）</div>
+          <div className="mb-2 text-sm font-medium text-amber-950">平台管理员</div>
           <ul className="flex flex-wrap gap-2 text-sm">
             {platformAdmins.map((a) => (
               <li key={a.id} className="rounded-full bg-white px-3 py-1 text-amber-950 shadow-sm">
-                {a.phone}
+                管理员 · {maskPhone(a.phone)}
                 <span className="ml-2 text-xs text-[var(--muted)]">{a.openid_bound ? '已绑微信' : '未绑微信'}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-amber-900/70">增删管理员请改 config.yaml 的 admin_phones，不在此表按门店配置。</p>
         </div>
       ) : null}
       <Toolbar q={q} onQ={setQ} placeholder="手机号 / 身份" onRefresh={() => void load()} refreshing={loading}>
@@ -259,7 +246,7 @@ export function StaffPage() {
               }}
               tabIndex={0}
             >
-              <td className="px-2 py-2 font-medium">{a.phone}</td>
+              <td className="px-2 py-2 font-medium">{maskPhone(a.phone) || a.phone}</td>
               <td className="px-2 py-2">{a.openid_bound ? '已绑定' : '未绑定'}</td>
               <td className="px-2 py-2">
                 <div className="flex flex-wrap gap-1">

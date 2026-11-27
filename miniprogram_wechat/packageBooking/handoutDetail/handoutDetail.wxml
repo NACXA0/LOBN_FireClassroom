@@ -1,0 +1,28 @@
+<view class="page page-pad">
+  <glass-back title="{{title || '课件'}}" />
+  <view class="net-fail" wx:if="{{netFail}}" bindtap="load">网络不太顺畅，点击刷新</view>
+  <view class="empty-block" wx:elif="{{denied}}">
+    <view class="empty-title">{{denied}}</view>
+  </view>
+
+  <block wx:elif="{{!loading}}">
+    <view class="sheet block" wx:for="{{blocks}}" wx:key="id">
+      <view class="text-body" wx:if="{{item.kind === 'text'}}">{{item.text_body}}</view>
+      <view
+        class="file-row"
+        wx:elif="{{item.kind === 'file' || item.kind === 'image'}}"
+        data-url="{{item.url}}"
+        data-name="{{item.file_name}}"
+        bindtap="onOpenFile"
+        hover-class="row-press"
+      >
+        <text class="file-name">{{item.file_name || '附件'}}</text>
+        <text class="ui-chevron">›</text>
+      </view>
+    </view>
+    <view class="empty-block" wx:if="{{!blocks.length}}">
+      <view class="empty-title">课件暂无内容</view>
+    </view>
+  </block>
+  <login-drawer />
+</view>

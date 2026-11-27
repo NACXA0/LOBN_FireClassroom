@@ -1,0 +1,98 @@
+.page {
+  min-height: 100vh;
+  background: var(--c-bg);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-bottom: calc(120rpx + env(safe-area-inset-bottom));
+}
+.pad {
+  padding: 0 var(--sp-4);
+}
+.msg-list {
+  flex: 1;
+  height: 0;
+  padding: var(--sp-4);
+  box-sizing: border-box;
+}
+.empty-hint {
+  text-align: center;
+  color: var(--c-muted);
+  font-size: var(--fs-sub);
+  padding: var(--sp-6) var(--sp-4);
+}
+.bubble-row {
+  display: flex;
+  margin-bottom: var(--sp-3);
+}
+.bubble-row.mine {
+  justify-content: flex-end;
+}
+.bubble-row.peer {
+  justify-content: flex-start;
+}
+.bubble {
+  max-width: 78%;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  box-shadow: 0 4rpx 12rpx rgba(28, 36, 52, 0.04);
+}
+.bubble-row.mine .bubble {
+  background: var(--c-blue-soft);
+}
+.slot-hint {
+  font-size: var(--fs-caption);
+  color: var(--c-blue);
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+.body {
+  font-size: var(--fs-body);
+  color: var(--c-ink);
+  line-height: 1.45;
+  word-break: break-word;
+}
+.time {
+  display: block;
+  margin-top: 8rpx;
+  font-size: var(--fs-caption);
+  color: var(--c-hint);
+  text-align: right;
+}
+.composer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  padding-bottom: calc(var(--sp-2) + env(safe-area-inset-bottom));
+  background: var(--c-surface);
+  border-top: 1rpx solid var(--c-line);
+  z-index: var(--z-dock);
+}
+.input {
+  flex: 1;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  background: var(--c-surface-high);
+  border-radius: var(--r-md);
+  font-size: var(--fs-body);
+}
+.send {
+  min-width: 120rpx;
+  min-height: var(--tap-min);
+  padding: 0 var(--sp-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-blue);
+  font-weight: 600;
+  font-size: var(--fs-body);
+}
+.send.off {
+  color: var(--c-hint);
+}

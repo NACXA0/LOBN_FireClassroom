@@ -1,154 +1,100 @@
 <view class="home tab-safe">
-  <!-- 原版 simpleModel：色顶 + 控制器 -->
-  <view class="brand-top" style="padding-top: {{menuTop}}px;">
-    <view class="brand-name-row" style="height: {{backSize}}px;">
-      <view class="brand-name" bindtap="goStores" hover-class="row-press">
-        <text class="name">{{storeName || '选择门店'}}</text>
-        <text class="name-arrow">▾</text>
-      </view>
-    </view>
-    <view class="controller">
-      <view class="ctrl-item" bindtap="onPrimary" hover-class="ctrl-press">
-        <image src="../static/icon/open.png" mode="aspectFit" />
-        <text>{{ctaKind === 'view' ? '查看' : '开门'}}</text>
-      </view>
-      <view class="ctrl-item" bindtap="onBook" hover-class="ctrl-press">
-        <image src="../static/icon/reorder.png" mode="aspectFit" />
-        <text>预约</text>
-      </view>
-      <view class="ctrl-item" bindtap="onWeek" hover-class="ctrl-press">
-        <image src="../static/icon/guide.png" mode="aspectFit" />
-        <text>排班</text>
-      </view>
-      <view class="ctrl-item" wx:if="{{emergencyPhone}}" bindtap="onCall" hover-class="ctrl-press">
-        <image src="../static/icon/service.png" mode="aspectFit" />
-        <text>客服</text>
-      </view>
-      <view class="ctrl-item" wx:else bindtap="goMineWrongs" hover-class="ctrl-press">
-        <image src="../static/icon/coupon-check.png" mode="aspectFit" />
-        <text>学习</text>
-      </view>
+  <view class="store-bar" style="padding-top: {{menuTop}}px;">
+    <view class="store-row" style="height: {{backSize}}px;" bindtap="goStores" hover-class="row-press">
+      <text class="store-name">{{storeName || '选择门店'}}</text>
+      <text class="store-arrow">▾</text>
     </view>
   </view>
 
-  <view class="banner">
-    <image src="../static/img/top-Background-image.png" mode="aspectFill" />
+  <view class="hero" style="height: {{heroH}}px;">
+    <view class="door-row {{buttons.length > 1 ? 'dual' : 'single'}}">
+      <block wx:if="{{buttons.length}}">
+        <view class="door-cell" wx:for="{{buttons}}" wx:key="target">
+          <view
+            class="door-circle {{item.visual}} {{item.busy ? 'busy' : ''}} {{item.disabled ? 'disabled' : ''}}"
+            style="width: {{circleSize}}px; height: {{circleSize}}px;"
+            hover-class="door-press"
+            hover-start-time="0"
+            hover-stay-time="80"
+            data-target="{{item.target}}"
+            bindtap="onDoorTap"
+          >
+            <view class="door-ring"></view>
+            <text class="door-state">{{item.stateLabel}}</text>
+            <view class="door-spin" wx:if="{{item.loadingLate}}"></view>
+          </view>
+          <text class="door-label">{{item.name}}</text>
+          <view class="door-hint-slot">
+            <text class="door-hint" wx:if="{{item.hint}}">{{item.hint}}</text>
+          </view>
+        </view>
+      </block>
+      <view class="door-cell" wx:elif="{{senseOnly}}">
+        <view
+          class="door-circle {{senseVisual}} disabled"
+          style="width: {{circleSize}}px; height: {{circleSize}}px;"
+        >
+          <view class="door-ring"></view>
+          <text class="door-state">{{senseStateLabel}}</text>
+        </view>
+        <text class="door-label">{{senseName}}</text>
+        <view class="door-hint-slot">
+          <text class="door-hint">门口刷脸</text>
+        </view>
+      </view>
+      <view class="door-cell" wx:else>
+        <view class="door-circle closed disabled" style="width: {{circleSize}}px; height: {{circleSize}}px;">
+          <view class="door-ring"></view>
+          <text class="door-state">—</text>
+        </view>
+        <text class="door-label">门禁</text>
+        <view class="door-hint-slot"></view>
+      </view>
+    </view>
   </view>
 
   <view class="body">
-    <!-- 原版 info-card -->
-    <view class="info-card">
-      <view class="info-top">
-        <view class="info-left">
-          <text class="info-name">{{storeName || '门店'}}</text>
-          <text class="info-addr" wx:if="{{addressShort}}">{{addressShort}}</text>
-        </view>
-        <view class="change-btn" bindtap="goStores" hover-class="row-press">切换门店</view>
+    <view class="tile-grid">
+      <view class="tile" bindtap="onBook" hover-class="row-press">
+        <image class="tile-ico" src="/pages/static/icon/reorder.png" mode="aspectFit" />
+        <text class="tile-t">约课</text>
       </view>
-      <view class="info-bottom">
-        <view class="info-action" bindtap="goStores" hover-class="row-press">
-          <image src="../static/icon/navigation.png" mode="aspectFit" />
-          <text>门店</text>
-        </view>
-        <view class="info-line"></view>
-        <view class="info-action" wx:if="{{emergencyPhone}}" bindtap="onCall" hover-class="row-press">
-          <image src="../static/icon/phone.png" mode="aspectFit" />
-          <text>电话</text>
-        </view>
-        <view class="info-action" wx:else bindtap="onWeek" hover-class="row-press">
-          <image src="../static/icon/guide.png" mode="aspectFit" />
-          <text>排班</text>
-        </view>
+      <view class="tile" wx:if="{{showService}}" bindtap="onService" hover-class="row-press">
+        <image class="tile-ico" src="/pages/static/icon/phone.png" mode="aspectFit" />
+        <text class="tile-t">客服</text>
+      </view>
+      <view class="tile" bindtap="onGuide" hover-class="row-press">
+        <image class="tile-ico" src="/pages/static/icon/guide.png" mode="aspectFit" />
+        <text class="tile-t">指引</text>
+      </view>
+      <view class="tile" wx:if="{{showWifi}}" bindtap="onWifi" hover-class="row-press">
+        <text class="tile-glyph">Wi</text>
+        <text class="tile-t">Wi-Fi</text>
       </view>
     </view>
 
-    <view class="hint-chip" wx:if="{{wrongHint}}" bindtap="goMineWrongs" hover-class="row-press">{{wrongHint}}</view>
-    <view class="warn-bar {{warnLevel}}" wx:if="{{warnText}}" bindtap="onWarnTap" hover-class="row-press">{{warnText}}</view>
-
-    <!-- 通行 / 下场主卡（原版房间卡密度） -->
-    <view class="sheet access fade-in" wx:if="{{mainMode === 'countdown' && next}}">
-      <view class="room-top">
-        <view class="room-flag doing">下场</view>
-        <view class="room-body">
-          <view class="access-head">
-            <text class="access-name">{{next.teacher_name}}</text>
-            <text class="chip-readonly">{{next.kind === 'guest' ? '空降' : '常驻'}}</text>
-          </view>
-          <view class="countdown" wx:if="{{countdownMode === 'tick'}}">还有 {{countdownText}}</view>
-          <view class="countdown date" wx:elif="{{countdownMode === 'date'}}">{{nextDateLabel}} 开始</view>
-          <view class="meta" wx:if="{{next.remaining > 0}}">剩余 {{next.remaining}} 席</view>
-          <view class="meta full" wx:else>已满</view>
-        </view>
+    <view class="status-row">
+      <view
+        class="status-card {{roomClickable ? '' : 'static'}}"
+        bindtap="onRoomCard"
+        hover-class="{{roomClickable ? 'row-press' : ''}}"
+      >
+        <text class="status-k">教室</text>
+        <text class="status-v">{{roomTitle}}</text>
+        <text class="status-s">{{roomSub || ' '}}</text>
       </view>
-      <view class="status-tiles mini" wx:if="{{hasGate || hasInner}}">
-        <view class="tile" wx:if="{{hasGate}}">
-          <text class="tile-lab">大门</text>
-          <view class="tile-val"><text class="dot {{gateStatus}}"></text>{{gateText}}</view>
+      <view
+        class="status-card pack {{packWarn ? 'warn' : ''}}"
+        bindtap="onPack"
+        hover-class="row-press"
+      >
+        <text class="status-k">套餐</text>
+        <view class="status-pack-line">
+          <text class="status-num">{{packNum}}</text>
+          <text class="status-unit">{{packLabel}}</text>
         </view>
-        <view class="tile" wx:if="{{hasInner}}">
-          <text class="tile-lab">里门</text>
-          <view class="tile-val"><text class="dot {{innerStatus}}"></text>{{innerText}}</view>
-        </view>
+        <text class="status-s">{{packSub || ' '}}</text>
       </view>
-    </view>
-
-    <view class="sheet access fade-in" wx:else>
-      <view class="room-top">
-        <view class="room-flag undo">通行</view>
-        <view class="room-body">
-          <view class="eyebrow">教室通行</view>
-          <view class="status-tiles">
-            <view class="tile" wx:if="{{hasGate}}">
-              <text class="tile-lab">大门</text>
-              <view class="tile-val big"><text class="dot {{gateStatus}}"></text>{{gateText}}</view>
-            </view>
-            <view class="tile" wx:if="{{hasInner}}">
-              <text class="tile-lab">里门</text>
-              <view class="tile-val big"><text class="dot {{innerStatus}}"></text>{{innerText}}</view>
-            </view>
-          </view>
-          <view class="meta" wx:if="{{doorStale}}">状态可能不是最新</view>
-          <view class="meta" wx:if="{{openMsg}}">{{openMsg}}</view>
-        </view>
-      </view>
-    </view>
-
-    <view class="form-error pad-x" wx:if="{{gateError}}">{{gateError}}</view>
-  </view>
-
-  <view class="cta-dock">
-    <button
-      class="primary-btn"
-      hover-class="button-click"
-      loading="{{gateLoadingLate}}"
-      disabled="{{ctaDisabled || gateBusy}}"
-      bindtap="onPrimary"
-    >{{ctaLabel}}</button>
-    <view class="form-error" wx:if="{{ctaReason}}">{{ctaReason}}</view>
-  </view>
-
-  <view class="door-sheet {{doorSheet ? 'on' : ''}}" catchtouchmove="noop">
-    <view class="door-mask" bindtap="closeDoorSheet"></view>
-    <view class="door-panel {{doorSheet ? 'up' : ''}}">
-      <view class="ld-handle"></view>
-      <view class="sheet-title">开哪扇门</view>
-      <button
-        wx:if="{{hasGate}}"
-        class="ghost-btn sheet-btn"
-        hover-class="button-click"
-        disabled="{{gateBusy}}"
-        data-target="gate"
-        bindtap="onPickDoor"
-      >开大门 · {{gateText}}</button>
-      <button
-        wx:if="{{hasInner}}"
-        class="ghost-btn sheet-btn"
-        hover-class="button-click"
-        disabled="{{gateBusy}}"
-        data-target="inner"
-        bindtap="onPickDoor"
-      >开里门 · {{innerText}}</button>
-      <view class="text-link sheet-cancel" bindtap="closeDoorSheet" hover-class="row-press">取消</view>
     </view>
   </view>
 

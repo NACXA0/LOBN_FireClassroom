@@ -1,57 +1,32 @@
 <view class="page page-pad">
-  <glass-back title="预约" />
-  <view class="sheet form">
-    <view class="label">教室</view>
-    <view class="value">{{roomName}}</view>
+  <glass-back title="约课" />
+  <view class="net-fail" wx:if="{{error}}" bindtap="load">网络不太顺畅，点击刷新</view>
 
-    <view class="label">时长（分钟）</view>
-    <view class="dur-row">
-      <view
-        wx:for="{{durationsPrimary}}"
-        wx:key="*this"
-        class="chip-enum {{duration===item?'on':''}}"
-        data-m="{{item}}"
-        bindtap="onDuration"
-        hover-class="row-press"
-      >{{item}}</view>
-    </view>
-    <view class="text-link more" wx:if="{{durationsMore.length}}" bindtap="toggleMoreDur" hover-class="row-press">
-      {{showMoreDur ? '收起' : '更多时长'}}
-    </view>
-    <view class="dur-row" wx:if="{{showMoreDur}}">
-      <view
-        wx:for="{{durationsMore}}"
-        wx:key="*this"
-        class="chip-enum {{duration===item?'on':''}}"
-        data-m="{{item}}"
-        bindtap="onDuration"
-        hover-class="row-press"
-      >{{item}}</view>
-    </view>
-
-    <view class="label">日期</view>
-    <picker mode="selector" range="{{dayOptions}}" range-key="label" value="{{dayIndex}}" bindchange="onDayChange">
-      <view class="input">{{dayOptions[dayIndex].label || '无可选日期'}}</view>
-    </picker>
-
-    <view class="label">时段</view>
-    <picker mode="selector" range="{{slotOptions}}" range-key="label" value="{{slotIndex}}" bindchange="onSlotChange">
-      <view class="input">{{slotOptions[slotIndex].label || '无可选时段'}}</view>
-    </picker>
-
-    <view class="meta tip">{{tip}}</view>
+  <view class="empty-block" wx:elif="{{!loading && empty}}">
+    <view class="empty-title">本店暂无可报名课次</view>
+    <view class="meta">开放时段可联系客服到店</view>
   </view>
 
-  <view class="cta-inline">
-    <button
-      class="primary-btn"
-      loading="{{loadingLate}}"
-      disabled="{{busy}}"
-      hover-class="button-click"
-      bindtap="onSubmit"
-    >提交预约</button>
-    <view class="form-error" wx:if="{{formError}}">
-      {{formError}}<text class="buy-link" wx:if="{{needBuy}}" bindtap="goShop"> 去购买</text>
+  <view
+    class="sheet session-row"
+    wx:for="{{items}}"
+    wx:key="id"
+    data-id="{{item.id}}"
+    bindtap="onItem"
+    hover-class="row-press"
+  >
+    <view class="session-main">
+      <view class="session-title">{{item.titleLabel}}</view>
+      <view class="session-meta">{{item.timeLabel}}</view>
+      <view class="session-tags">
+        <text class="chip-readonly">{{item.modeLabel}}</text>
+        <text class="chip-readonly" wx:if="{{item.teacher_name}}">{{item.teacher_name}}</text>
+      </view>
+    </view>
+    <view class="session-side">
+      <text class="rem" wx:if="{{item.remaining > 0}}">余 {{item.remaining}}</text>
+      <text class="rem full" wx:else>已满</text>
+      <text class="ui-chevron">›</text>
     </view>
   </view>
   <login-drawer />

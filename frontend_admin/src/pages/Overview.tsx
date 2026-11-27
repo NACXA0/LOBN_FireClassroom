@@ -27,6 +27,7 @@ import {
 import { Link } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { cachedGet, invalidatePrefix } from '@/lib/query'
+import { doorStatusLabel, formatStaffActor, maskPhone, staffDisplayName } from '@/lib/labels'
 import { fetchStaffMe, isPlatformConsole, type StaffMe } from '@/lib/staff'
 import { useStore } from '@/lib/storeContext'
 import { fmtDay, fmtTime, throttle } from '@/lib/utils'
@@ -56,15 +57,6 @@ type Room = {
   enabled: boolean
   gate?: Door | null
   inner?: Door | null
-}
-
-type StoreRow = {
-  id: number
-  name: string
-  room_id?: number
-  has_gate?: boolean
-  has_inner?: boolean
-  enabled?: boolean
 }
 
 type Business = {
@@ -113,14 +105,6 @@ type PlatformDash = {
   alerts: { level: string; code: string; text: string }[]
 }
 
-const doorLabel: Record<string, string> = {
-  disconnected: '未连接',
-  unknown: '未知',
-  open: '开启',
-  closed: '关闭',
-  fault: '故障',
-}
-
 const STATUS_OPTS = ['unknown', 'open', 'closed', 'fault'] as const
 
 function DoorRow({
@@ -149,7 +133,7 @@ function DoorRow({
       <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" onClick={onExpand}>
         <span className="font-medium">{title}</span>
         <span className={`rounded-full px-2.5 py-0.5 text-xs ${tone}`}>
-          {door.label || doorLabel[door.status] || door.status}
+          {door.label || doorStatusLabel(door.status)}
           {door.updated_at ? ` · ${fmtTime(door.updated_at)}` : ''}
         </span>
       </button>
@@ -208,12 +192,22 @@ function PictStat({
 type AdminsOnline = {
   configured: {
     phone: string
+    phone_mask?: string
+    label?: string
     online: boolean
     last_seen_at: number | null
     ip: string
     is_self: boolean
   }[]
-  online_extra: { phone: string; actor: string; last_seen_at: number; ip: string; is_self: boolean }[]
+  online_extra: {
+    phone: string
+    phone_mask?: string
+    label?: string
+    actor: string
+    last_seen_at: number
+    ip: string
+    is_self: boolean
+  }[]
   online_count: number
   concurrency_note: string
 }
@@ -328,7 +322,7 @@ function AdminOverview({ staff }: { staff: StaffMe }) {
         <PictStat
           label="管理端"
           value={dash.access.admin_console_enabled ? '开启' : '关闭'}
-          hint={staff.username}
+          hint={staffDisplayName(staff)}
           tone={dash.access.admin_console_enabled ? 'ok' : 'bad'}
           icon={<Shield size={64} />}
           to="/settings"
@@ -340,9 +334,7 @@ function AdminOverview({ staff }: { staff: StaffMe }) {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-medium">在线管理员</h2>
-              <p className="text-xs text-[var(--muted)]">
-                来自 config admin_phones · 当前在线 {admins.online_count} · {admins.concurrency_note}
-              </p>
+              <p className="text-xs text-[var(--muted)]">在线 {admins.online_count}</p>
             </div>
             <Button variant="outline" asChild>
               <Link to="/sessions">会话</Link>
@@ -357,7 +349,7 @@ function AdminOverview({ staff }: { staff: StaffMe }) {
                 }`}
               >
                 <Lamp tone={a.online ? 'ok' : 'off'} />
-                {a.phone}
+                {a.label || `管理员 · ${a.phone_mask || maskPhone(a.phone)}`}
                 {a.is_self ? <span className="text-[10px] text-[var(--primary)]">我</span> : null}
                 <span className="text-[10px] opacity-70">{a.online ? '在线' : '离线'}</span>
               </li>
@@ -368,12 +360,12 @@ function AdminOverview({ staff }: { staff: StaffMe }) {
                 className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-emerald-900"
               >
                 <Lamp tone="ok" />
-                {a.phone || a.actor}
+                {a.label || formatStaffActor(a.actor, a.phone)}
                 {a.is_self ? <span className="text-[10px] text-[var(--primary)]">我</span> : null}
               </li>
             ))}
             {!admins.configured.length && !admins.online_extra.length ? (
-              <li className="text-[var(--muted)]">暂无配置的管理员手机号</li>
+              <li className="text-[var(--muted)]">暂无管理员</li>
             ) : null}
           </ul>
         </Card>
@@ -401,7 +393,6 @@ function AdminOverview({ staff }: { staff: StaffMe }) {
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <h2 className="font-medium">门店速览</h2>
-            <p className="text-xs text-[var(--muted)]">详情与趋势在门店表 / 门店详情</p>
           </div>
           <Button variant="outline" asChild>
             <Link to="/stores">全部门店</Link>
@@ -452,8 +443,8 @@ function StoreOverview() {
 
   const loadLive = useCallback(async () => {
     const [r, b, o] = await Promise.all([
-      cachedGet<{ items: Room[] }>('/api/admin/rooms', undefined, 5_000),
-      cachedGet<Business>('/api/admin/business', undefined, 8_000),
+      cachedGet<{ items: Room[] }>('/api/admin/rooms'),
+      cachedGet<Business>('/api/admin/business'),
       api<Occupancy>('/api/admin/occupancy'),
     ])
     setRooms(r.items || [])
@@ -485,9 +476,9 @@ function StoreOverview() {
   }, [loadLive])
 
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null
-  const room = rooms.find((r) => activeStore?.room_id != null && r.id === activeStore.room_id) ?? rooms[0] ?? null
-  const hasGate = activeStore ? !!activeStore.has_gate : true
-  const hasInner = activeStore ? !!activeStore.has_inner : true
+  const room = rooms.find((r) => r.enabled) ?? rooms[0] ?? null
+  const hasGate = !!(room?.gate)
+  const hasInner = !!(room?.inner)
   const isOps = staff?.staff_role === 'ops' || (!staff?.can_edit_price && !staff?.is_admin)
 
   async function patch(body: Record<string, unknown>) {
@@ -562,7 +553,7 @@ function StoreOverview() {
             <span>
               <span className="block text-base font-medium">开大门</span>
               <span className="text-xs text-[var(--muted)]">
-                {room?.gate?.connected ? doorLabel[room.gate.status] || room.gate.status : '未接线'}
+                {room?.gate?.connected ? doorStatusLabel(room.gate.status) : '未接线'}
               </span>
             </span>
           </button>
@@ -579,7 +570,9 @@ function StoreOverview() {
             </span>
             <span>
               <span className="block text-base font-medium">开里门</span>
-              <span className="text-xs text-[var(--muted)]">{doorLabel[room?.inner?.status || ''] || '教室门'}</span>
+              <span className="text-xs text-[var(--muted)]">
+                {room?.inner?.status ? doorStatusLabel(room.inner.status) : '教室门'}
+              </span>
             </span>
           </button>
         ) : null}
@@ -660,7 +653,7 @@ function StoreOverview() {
                       disabled={!room.gate?.connected}
                       onClick={() => void patch({ gate_status: s })}
                     >
-                      {doorLabel[s]}
+                      {doorStatusLabel(s)}
                     </Button>
                   ))}
                 </div>
@@ -677,7 +670,7 @@ function StoreOverview() {
                 <div className="flex flex-wrap gap-2">
                   {STATUS_OPTS.map((s) => (
                     <Button key={s} variant="outline" onClick={() => void patch({ inner_status: s })}>
-                      {doorLabel[s]}
+                      {doorStatusLabel(s)}
                     </Button>
                   ))}
                 </div>

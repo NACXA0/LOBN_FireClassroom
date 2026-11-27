@@ -6,8 +6,10 @@ from fastapi import HTTPException
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models import DoorOpenRequest, Grant, Room, User
+from app.models import DoorOpenRequest, Grant, Room, Store, User
+from app.services import door_policy as door_pol
 from app.services import site_settings as settings_svc
+from app.services import stores as stores_svc
 
 
 async def enqueue_button_open(
@@ -16,22 +18,36 @@ async def enqueue_button_open(
     room_id: int,
     *,
     target: str = "gate",
+    store: Store | None = None,
 ) -> dict:
-    """学员按钮开门：校验策略后写入排队，由总控拉取执行。target=gate|inner，缺省大门。"""
+    """学员按钮开门：按门策略校验后写入排队，由总控拉取执行。"""
     tgt = target if target in ("gate", "inner") else "gate"
-    cfg = await settings_svc.get_or_create(session)
-    if not cfg.button_open_enabled:
-        return {"accepted": False, "reason": "按钮开门已关闭，请使用人脸或联系店员", "target": tgt}
-    if not settings_svc.within_open_hours(cfg):
+    if store is None:
+        store = await stores_svc.get_store(
+            session, await stores_svc.store_id_for_room(session, room_id)
+        )
+    cfg_door = door_pol.door_cfg(store, tgt)
+    if not cfg_door["exists"]:
+        return {"accepted": False, "reason": "本店未配置此门", "target": tgt}
+    if not cfg_door["tap"]:
+        return {"accepted": False, "reason": "此门不支持点按开门", "target": tgt}
+
+    site = await settings_svc.get_or_create(session)
+    if not settings_svc.within_open_hours(site):
         return {"accepted": False, "reason": "当前不在教室开放时段", "target": tgt}
-    if cfg.require_face_to_open and user.face_status != "accepted":
-        return {"accepted": False, "reason": "需先录入人脸后才能开门", "target": tgt}
 
     room = await session.get(Room, room_id)
     if room is None:
         return {"accepted": False, "reason": "教室不存在", "target": tgt}
     if tgt == "gate" and not room.gate_connected:
         return {"accepted": False, "reason": "大门未连接", "target": tgt}
+
+    if cfg_door["and_mode"]:
+        hit = await door_pol.recent_sighting(
+            session, store_id=store.id or 1, target=tgt, user_id=user.id or 0
+        )
+        if hit is None:
+            return {"accepted": False, "reason": "门口未识别到你", "target": tgt}
 
     now = time.time()
     result = await session.exec(
@@ -75,7 +91,7 @@ async def enqueue_button_open(
         "request_id": req.id,
         "window_start": grant.window_start,
         "window_end": grant.window_end,
-        "message": f"已记录{label}开门请求，由办公室总控执行，请稍候",
+        "message": f"正在开{label}",
     }
 
 
@@ -165,7 +181,6 @@ async def pending_requests(
     for req in pending.all():
         gid = req.grant_id or ""
         if gid.startswith("staff:"):
-            # 店员开门：超过 2 分钟未消费则过期
             if req.created_at and now - float(req.created_at) > 120:
                 req.status = "expired"
                 dirty = True

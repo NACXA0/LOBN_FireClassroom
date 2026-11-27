@@ -1,0 +1,37 @@
+<view class="page">
+  <glass-back title="{{title}}" />
+  <view class="net-fail pad" wx:if="{{netFail}}" bindtap="load">网络不太顺畅，点击刷新</view>
+
+  <scroll-view class="msg-list" scroll-y scroll-into-view="m{{messages.length - 1}}">
+    <view class="empty-hint" wx:if="{{!messages.length && !netFail}}">{{emptyHint}}</view>
+    <view
+      class="bubble-row {{item.mine ? 'mine' : 'peer'}}"
+      wx:for="{{messages}}"
+      wx:key="id"
+      id="m{{index}}"
+    >
+      <view class="bubble">
+        <view class="slot-hint" wx:if="{{item.slotHint}}">{{item.slotHint}}</view>
+        <text class="body">{{item.body}}</text>
+        <text class="time">{{item.timeLabel}}</text>
+      </view>
+    </view>
+  </scroll-view>
+
+  <view class="composer">
+    <input
+      class="input"
+      value="{{draft}}"
+      placeholder="输入消息"
+      confirm-type="send"
+      bindinput="onInput"
+      bindconfirm="onSend"
+    />
+    <view
+      class="send {{draft ? '' : 'off'}}"
+      hover-class="row-press"
+      bindtap="onSend"
+    >发送</view>
+  </view>
+  <login-drawer />
+</view>

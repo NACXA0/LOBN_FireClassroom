@@ -5,7 +5,7 @@ const geo = require('../../utils/geo')
 const app = getApp()
 
 Page({
-  data: { stores: [], qrUrl: '', locHint: '', selectedId: 0 },
+  data: { stores: [], qrUrl: '', selectedId: 0 },
   _rawStores: [],
   onShow() {
     const sel = storeCtx.getSelectedCached()
@@ -44,20 +44,12 @@ Page({
     this._applyLocation(marked)
   },
   async _applyLocation(items) {
-    this.setData({ locHint: '定位中…' })
     const loc = await geo.getUserLocation()
     if (!loc) {
-      this.setData({
-        stores: items,
-        locHint: items.length > 1 ? '未获取到定位' : ''
-      })
+      this.setData({ stores: items })
       return
     }
-    const sorted = geo.sortByDistance(items, loc)
-    this.setData({
-      stores: sorted,
-      locHint: items.length > 1 ? '已按距离排序' : ''
-    })
+    this.setData({ stores: geo.sortByDistance(items, loc) })
   },
   onSelect(e) {
     const id = Number(e.currentTarget.dataset.id)

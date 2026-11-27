@@ -1,4 +1,5 @@
 const bridge = require('../../utils/api')
+const storeCtx = require('../../utils/store_ctx')
 const app = getApp()
 
 function pad(n) {
@@ -19,7 +20,7 @@ function dayLabel(day) {
 }
 
 Page({
-  data: { days: [], error: false },
+  data: { days: [], error: false, opening: false },
   onShow() {
     this.load()
   },
@@ -42,15 +43,56 @@ Page({
       () => this.setData({ error: true })
     )
   },
+  onTeacher(e) {
+    const tid = Number(e.currentTarget.dataset.tid || 0)
+    if (!tid) return
+    wx.navigateTo({ url: '/packageBooking/teacherDetail/teacherDetail?id=' + tid })
+  },
   onShift(e) {
     if (e.currentTarget.dataset.full) {
       wx.showToast({ title: '本场已满', icon: 'none' })
       return
     }
+    if (this.data.opening) return
     const start = Number(e.currentTarget.dataset.start || 0)
+    const end = Number(e.currentTarget.dataset.end || 0)
+    const storeId = storeCtx.getSelectedId()
+    if (!storeId) {
+      wx.showToast({ title: '请先选择门店', icon: 'none' })
+      return
+    }
     app.requireLogin((ok) => {
       if (!ok) return
-      wx.navigateTo({ url: '/packageBooking/booking/booking?startTs=' + start })
+      this.setData({ opening: true })
+      bridge.openChatThread(
+        {
+          kind: 'store_cs',
+          peer_id: storeId,
+          body: '想约这个时段到店',
+          slot_start: start || null,
+          slot_end: end || null
+        },
+        (thread) => {
+          this.setData({ opening: false })
+          const id = thread && thread.id
+          if (!id) {
+            wx.showToast({ title: '无法打开客服对话', icon: 'none' })
+            return
+          }
+          wx.navigateTo({
+            url:
+              '/packageBooking/chat/chat?threadId=' +
+              id +
+              '&title=' +
+              encodeURIComponent('门店客服') +
+              '&kind=store_cs'
+          })
+        },
+        (err) => {
+          this.setData({ opening: false })
+          wx.showToast({ title: (err && err.detail) || '无法打开客服对话', icon: 'none' })
+        }
+      )
     })
   }
 })

@@ -53,7 +53,7 @@ Page({
     })
   },
   goBook() {
-    wx.navigateTo({ url: '/packageBooking/booking/booking' })
+    wx.navigateTo({ url: '/packageBooking/booking/booking' }) // 约课列表
   },
   copyOrder(e) {
     wx.setClipboardData({ data: String(e.currentTarget.dataset.order || '') })

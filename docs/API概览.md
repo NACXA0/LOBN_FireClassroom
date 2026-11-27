@@ -20,18 +20,24 @@
 |------|------|
 | `/api/admin/*` | 管理后台（受 `admin_console_enabled` 与时段窗约束） |
 | `/api/auth/*` · 学员相关 | 登录、资料 |
-| `/api/booking*` · rooms · teachers | 预约与教室 |
+| `/api/booking*` · rooms · teachers | 历史预约（创建已 410）与教室/教师公开接口 |
+| `/api/course-sessions*` | 约课列表 / 详情 / 报名 |
+| `/api/chat/threads*` | 门店客服与师生对话 |
+| `/api/handouts*` | 学员课件列表与详情 |
 | `/api/shop*` · pay · marketing | 商品、支付回调、活动券 |
 | `/api/learn*` · rank | 学习与排行 |
 | `/api/face/session/*` | 人脸会话中继（不落长期库） |
-| `/api/door*` · grants · events | 开门请求、授权、事件 |
+| `/api/door*` · grants · events | 开门请求、授权、事件；门策略在门店 `door_policy`（点按/识别/或与） |
+| `/internal/door/sighting` | 总控上报门口识别目击（AND 模式，TTL 15s） |
 | `/internal/*` | 店侧总控出站回调（公网可按出口 IP 收紧） |
 
 ## 管理端要点
 
 | 路径 | 说明 |
 |------|------|
-| `GET /api/admin/auth-mode` | 登录方式、时段、示例人设（非生产） |
+| `GET /api/admin/auth-mode` | 登录能力与开启时段（界面仅扫码） |
+| `POST /api/admin/login` | 非生产内部联调；生产拒绝（仅扫码） |
+| `POST /api/admin/dev-login` | 已废弃（404） |
 | `POST /api/admin/login` · `wx-login` · `login-ticket` | 登录 |
 | `GET /api/admin/me` | 身份与 `console` / 能力位 |
 | `GET /api/admin/store-options` | 侧栏全部门店名单（全角色相同） |

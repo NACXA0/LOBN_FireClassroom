@@ -24,6 +24,7 @@ _ROUNDS = 120000
 ROLE_ADMIN = "admin"
 ROLE_MANAGER = "manager"
 ROLE_OPS = "ops"
+ROLE_TEACHER = "teacher"
 
 
 def hash_staff_password(password: str) -> str:
@@ -47,15 +48,76 @@ def is_admin_phone(phone: str) -> bool:
     p = normalize_phone(phone)
     if p in {normalize_phone(x) for x in (settings.admin_phones or []) if x}:
         return True
-    # 开发示例管理员（不写入 settings，避免污染 is_prod 测试）
-    if not settings.is_prod and p == "13800000001":
+    # 开发示例：全集身份号 / 旧管理员号
+    if not settings.is_prod and p in ("13000000001", "13800000001"):
         return True
     return False
 
 
+def mask_phone(phone: str) -> str:
+    p = normalize_phone(phone)
+    if len(p) >= 7:
+        return f"{p[:3]}****{p[-4:]}"
+    return p or ""
+
+
+def role_label_zh(role: str | None, *, platform: bool = False, legacy: bool = False) -> str:
+    if legacy:
+        return "本地管理员"
+    if platform or role == ROLE_ADMIN:
+        return "管理员"
+    if role == ROLE_MANAGER:
+        return "店长"
+    if role == ROLE_OPS:
+        return "运维"
+    if role == ROLE_TEACHER:
+        return "教师"
+    return "店员"
+
+
+def format_staff_display(
+    *,
+    phone: str = "",
+    role: str | None = None,
+    legacy: bool = False,
+    is_admin: bool = False,
+    is_teacher: bool = False,
+    platform: bool = False,
+) -> str:
+    if legacy:
+        return "本地管理员"
+    r = role
+    if is_admin or platform:
+        r = ROLE_ADMIN
+    elif is_teacher and r not in (ROLE_MANAGER, ROLE_OPS, ROLE_ADMIN):
+        r = ROLE_TEACHER
+    label = role_label_zh(r, platform=platform or is_admin, legacy=False)
+    masked = mask_phone(phone)
+    return f"{label} · {masked}" if masked else label
+
+
+def format_actor_display(actor: str) -> str:
+    """把审计 actor 键转成中文展示。"""
+    raw = (actor or "").strip()
+    if not raw:
+        return "未知"
+    if raw.startswith("legacy:"):
+        return "本地管理员"
+    parts = raw.split(":")
+    who = parts[0] if parts else ""
+    role = parts[1] if len(parts) > 1 else ""
+    return format_staff_display(
+        phone=who if who.isdigit() else "",
+        role=role,
+        is_admin=role == ROLE_ADMIN,
+        is_teacher=role == ROLE_TEACHER,
+        platform=role == ROLE_ADMIN and "store=*" in raw,
+    )
+
+
 @dataclass
 class StaffPrincipal:
-    """店员身份：管理员全站 / 店长运维按店。"""
+    """店员身份：管理员全站 / 店长运维按店 / 教师控制台。"""
 
     kind: str = ROLE_ADMIN
     phone: str = ""
@@ -68,13 +130,39 @@ class StaffPrincipal:
     # 口令登录或非生产默认身份：保持旧测试与本地开发可用
     legacy: bool = False
     session_jti: str | None = None
+    teacher_id: int | None = None
+    is_teacher: bool = False
+    # 请求级：teacher | platform | None（一人多身份时选择控制台）
+    prefer_console: str | None = None
 
     @property
     def in_platform_console(self) -> bool:
-        """平台管理员端：无当前门店。切到某店后进入门店端。"""
+        """平台管理员端：无当前门店。切到某店或教师台后离开。"""
+        if self.prefer_console == "teacher" and self.is_teacher and self.teacher_id:
+            return False
         if self.legacy:
             return self.active_store_id is None
         return bool(self.is_admin) and self.active_store_id is None
+
+    @property
+    def in_teacher_console(self) -> bool:
+        """教师控制台：有 teacher_id，且未切入门店端；管理员可用 prefer_console=teacher 进入。"""
+        if not self.is_teacher or not self.teacher_id:
+            return False
+        if self.active_store_id is not None:
+            return False
+        if self.prefer_console == "teacher":
+            return True
+        if self.is_admin or self.legacy:
+            return False
+        if self.store_roles:
+            return False
+        return True
+
+    def require_teacher(self) -> None:
+        if self.is_teacher and self.teacher_id:
+            return
+        raise HTTPException(403, "需要教师身份")
 
     def acting_store_role(self, store_id: int | None = None) -> str | None:
         """当前（或指定）店的门店身份。管理员切入某店时临席店长。"""
@@ -90,6 +178,7 @@ class StaffPrincipal:
 
     @property
     def actor(self) -> str:
+        """审计用技术键；界面请用 display_label。"""
         who = self.phone or self.openid or ("legacy:" + settings.staff_username)
         if self.in_platform_console:
             return f"{who}:{ROLE_ADMIN}:store=*"
@@ -97,6 +186,18 @@ class StaffPrincipal:
         role = self.acting_store_role(sid_n) or self.kind
         sid = str(sid_n) if sid_n is not None else "-"
         return f"{who}:{role}:store={sid}"
+
+    @property
+    def display_label(self) -> str:
+        """给人看的身份文案（中文）。"""
+        return format_staff_display(
+            phone=self.phone,
+            role=self.acting_store_role() or self.kind,
+            legacy=self.legacy,
+            is_admin=self.is_admin,
+            is_teacher=self.is_teacher,
+            platform=self.in_platform_console,
+        )
 
     def role_for(self, store_id: int | None) -> str | None:
         if store_id is None:
@@ -240,6 +341,8 @@ def create_staff_token(
     phone: str = "",
     openid: str = "",
     legacy: bool = False,
+    teacher_id: int | None = None,
+    is_teacher: bool = False,
     jti: str | None = None,
     ttl_sec: int = 8 * 3600,
 ) -> str:
@@ -258,6 +361,8 @@ def create_staff_token(
         "phone": phone or "",
         "openid": openid or "",
         "legacy": bool(legacy),
+        "tid": teacher_id,
+        "tch": bool(is_teacher),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
 
@@ -301,6 +406,8 @@ async def register_staff_session(
         phone=principal.phone,
         openid=principal.openid,
         legacy=principal.legacy,
+        teacher_id=principal.teacher_id,
+        is_teacher=principal.is_teacher,
         jti=jti,
         ttl_sec=ttl_sec,
     )
@@ -318,9 +425,27 @@ def principal_from_claims(data: dict) -> StaffPrincipal:
             continue
     is_admin = bool(data.get("adm"))
     legacy = bool(data.get("legacy"))
+    is_teacher = bool(data.get("tch"))
+    tid = data.get("tid")
+    teacher_id = int(tid) if tid is not None else None
     active = data.get("sid")
-    active_store_id = int(active) if active is not None else (next(iter(store_roles), None))
-    kind = ROLE_ADMIN if is_admin else (store_roles.get(active_store_id or -1) or ROLE_OPS)
+    if active is not None:
+        active_store_id = int(active)
+    elif is_admin or legacy:
+        # 管理员默认平台端；门店角色仅在 as_store_id 切入时生效
+        active_store_id = None
+    elif store_roles:
+        active_store_id = next(iter(store_roles), None)
+    else:
+        active_store_id = None
+    if is_admin:
+        kind = ROLE_ADMIN
+    elif active_store_id is not None and store_roles.get(active_store_id):
+        kind = store_roles[active_store_id]
+    elif is_teacher:
+        kind = ROLE_TEACHER
+    else:
+        kind = store_roles.get(active_store_id or -1) or ROLE_OPS
     jti = data.get("jti")
     return StaffPrincipal(
         kind=kind,
@@ -333,6 +458,8 @@ def principal_from_claims(data: dict) -> StaffPrincipal:
         is_admin=is_admin,
         legacy=legacy,
         session_jti=str(jti) if jti else None,
+        teacher_id=teacher_id,
+        is_teacher=is_teacher,
     )
 
 
@@ -348,15 +475,30 @@ def legacy_admin_principal() -> StaffPrincipal:
 
 
 async def load_principal_for_account(session: AsyncSession, account: StaffAccount) -> StaffPrincipal:
+    from app.models import Teacher
+
     rows = await session.exec(select(StaffStoreRole).where(StaffStoreRole.account_id == account.id))
     store_roles = {int(r.store_id): r.role for r in rows.all() if r.role in (ROLE_MANAGER, ROLE_OPS)}
     phone = normalize_phone(account.phone)
     admin = is_admin_phone(phone)
-    if not admin and not store_roles:
+    teacher = (
+        await session.exec(select(Teacher).where(Teacher.phone == phone, Teacher.enabled == True))  # noqa: E712
+    ).first()
+    is_teacher = bool(teacher and teacher.status in ("invited", "active"))
+    if not admin and not store_roles and not is_teacher:
         raise HTTPException(403, "账号未分配门店角色")
-    active = next(iter(store_roles), None)
+    # 管理员默认平台端（无 active 店）；店长/运维落在首店；纯教师无店
+    if admin:
+        kind = ROLE_ADMIN
+        active = None
+    elif store_roles:
+        active = next(iter(store_roles), None)
+        kind = store_roles[active] if active is not None else ROLE_OPS
+    else:
+        kind = ROLE_TEACHER
+        active = None
     return StaffPrincipal(
-        kind=ROLE_ADMIN if admin else store_roles[active],
+        kind=kind,
         phone=phone,
         openid=account.openid or "",
         account_id=account.id,
@@ -365,6 +507,8 @@ async def load_principal_for_account(session: AsyncSession, account: StaffAccoun
         active_store_id=active,
         is_admin=admin,
         legacy=False,
+        teacher_id=int(teacher.id) if teacher and teacher.id else None,
+        is_teacher=is_teacher,
     )
 
 
@@ -381,6 +525,8 @@ def token_for_principal(principal: StaffPrincipal) -> str:
         phone=principal.phone,
         openid=principal.openid,
         legacy=principal.legacy,
+        teacher_id=principal.teacher_id,
+        is_teacher=principal.is_teacher,
     )
 
 
@@ -407,37 +553,32 @@ async def _check_session_jti(session: AsyncSession, jti: str | None) -> None:
     await session.commit()
 
 
+def _apply_console_scope(
+    principal: StaffPrincipal,
+    *,
+    as_store_id: int | None,
+    as_console: str | None,
+) -> StaffPrincipal:
+    pref = (as_console or "").strip().lower() or None
+    if pref in ("teacher", "platform"):
+        principal.prefer_console = pref
+    if as_store_id is not None:
+        if not principal.can_access_store(as_store_id):
+            raise HTTPException(403, "无权切换到该门店")
+        principal.active_store_id = int(as_store_id)
+        principal.prefer_console = None
+    return principal
+
+
 async def current_staff(
     request: Request,
     cred: HTTPAuthorizationCredentials | None = Depends(_bearer),
     as_store_id: int | None = Query(default=None),
+    as_console: str | None = Query(default=None),
     session: AsyncSession = Depends(get_session),
 ) -> StaffPrincipal:
+    """与生产一致：必须持有有效店员令牌；无令牌 / 无效令牌一律拒绝。"""
     access_ctl.assert_console_open()
-
-    # 非生产：无令牌时给 legacy 超管，便于本地开发
-    if not settings.is_prod:
-        if cred is None:
-            principal = legacy_admin_principal()
-            access_ctl.assert_staff_access(principal)
-            return principal
-        try:
-            data = jwt.decode(cred.credentials, settings.jwt_secret, algorithms=["HS256"])
-            if data.get("typ") == "staff":
-                await _check_session_jti(session, data.get("jti"))
-                principal = principal_from_claims(data)
-                if as_store_id is not None and principal.can_access_store(as_store_id):
-                    principal.active_store_id = int(as_store_id)
-                access_ctl.assert_staff_access(principal)
-                return principal
-        except HTTPException:
-            raise
-        except Exception:
-            pass
-        principal = legacy_admin_principal()
-        access_ctl.assert_staff_access(principal)
-        return principal
-
     if cred is None:
         raise HTTPException(401, "未登录")
     try:
@@ -451,10 +592,10 @@ async def current_staff(
     except Exception as exc:
         raise HTTPException(401, "令牌无效") from exc
 
-    if as_store_id is not None:
-        if not principal.can_access_store(as_store_id):
-            raise HTTPException(403, "无权切换到该门店")
-        principal.active_store_id = int(as_store_id)
+    if principal.legacy:
+        raise HTTPException(401, "请重新登录")
+
+    _apply_console_scope(principal, as_store_id=as_store_id, as_console=as_console)
     access_ctl.assert_staff_access(principal)
     _ = request
     return principal
