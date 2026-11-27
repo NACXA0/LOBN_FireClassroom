@@ -2,10 +2,10 @@
 
 学员微信小程序 + 云端 API + React 管理后台。开门只由办公室总控（Home Assistant / ESPHome）执行；刷脸采集帧经本云端**中继**到店内 SmartCenter Add-on，云端不落长期照片。
 
-**文档入口**：[docs/README.md](docs/README.md)
+**文档入口**：[docs/README.md](docs/README.md)（云端业务）· 主仓店内：[../docs/README.md](../docs/README.md)
 
-店内部署（HA / Frigate / Advanced Camera Card / 硬件 / Add-on）：主仓 **[docs/部署体系.md](../docs/部署体系.md)**。  
-人脸中继与店内工作台：[docs/人脸-SmartCenter-Add-on.md](../docs/人脸-SmartCenter-Add-on.md) · 本机联调店侧：[docs/开发工作流.md](../docs/开发工作流.md)。
+店内部署（HA / Frigate / 硬件 / Add-on）：主仓 **[部署体系.md](../docs/部署体系.md)**。  
+人脸中继与店内工作台：[人脸-SmartCenter-Add-on.md](../docs/人脸-SmartCenter-Add-on.md) · 本机联调店侧：[开发工作流.md](../docs/开发工作流.md)。
 
 ## 目录
 
