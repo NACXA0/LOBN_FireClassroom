@@ -105,12 +105,73 @@ async def cleanup_admin_events() -> int:
     return deleted
 
 
+async def cleanup_old_uploads(*, max_age_days: float = 180.0, max_files: int = 500) -> int:
+    """清理 uploads 中过久未改动的文件，禁止无限堆积。"""
+    root = settings.data_path() / "uploads"
+    if not root.exists():
+        return 0
+    cutoff = time.time() - max(1.0, max_age_days) * 86400.0
+    removed = 0
+    for f in root.rglob("*"):
+        if removed >= max_files:
+            break
+        if not f.is_file():
+            continue
+        try:
+            if f.stat().st_mtime < cutoff:
+                f.unlink()
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+async def cleanup_process_logs(*, max_bytes: int = 50 * 1024 * 1024) -> int:
+    """截断/滚动 START.sh 直写的 classroom.log，避免与 loguru 并行时撑爆磁盘。"""
+    log_path = settings.data_path() / "logs" / "classroom.log"
+    if not log_path.exists():
+        return 0
+    try:
+        size = log_path.stat().st_size
+    except OSError:
+        return 0
+    if size <= max_bytes:
+        return 0
+    rotated = log_path.with_suffix(".log.1")
+    try:
+        if rotated.exists():
+            rotated.unlink()
+        log_path.rename(rotated)
+        log_path.write_text("", encoding="utf-8")
+        return 1
+    except OSError:
+        return 0
+
+
+async def checkpoint_sqlite() -> int:
+    """WAL checkpoint，降低长时间运行后的 wal 膨胀。"""
+    try:
+        from sqlalchemy import text
+
+        factory = session_factory()
+        async with factory() as session:
+            await session.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
+            await session.commit()
+        return 1
+    except Exception:
+        logger.warning("sqlite wal_checkpoint 失败", exc_info=True)
+        return 0
+
+
 async def run_maintenance_once() -> None:
     try:
         a = await cleanup_face_staging()
         b = await cleanup_refresh_tokens()
         c = await scrub_orphan_face_files()
         d = await cleanup_admin_events()
+        uploads_n = await cleanup_old_uploads()
+        proc_log_n = await cleanup_process_logs()
+        wal_n = await checkpoint_sqlite()
         factory = session_factory()
         async with factory() as session:
             from app.services import course_session as course_session_svc
@@ -188,6 +249,9 @@ async def run_maintenance_once() -> None:
             or b
             or c
             or d
+            or uploads_n
+            or proc_log_n
+            or wal_n
             or life.get("to_active")
             or life.get("to_done")
             or reminded
@@ -198,11 +262,14 @@ async def run_maintenance_once() -> None:
             or calendar_n
         ):
             logger.info(
-                "维护完成 face={} tokens={} orphans={} events={} life={} remind={} expire_pc={} soon={} flush={} calendar={}",
+                "维护完成 face={} tokens={} orphans={} events={} uploads={} proclog={} wal={} life={} remind={} expire_pc={} soon={} flush={} calendar={}",
                 a,
                 b,
                 c,
                 d,
+                uploads_n,
+                proc_log_n,
+                wal_n,
                 life,
                 reminded,
                 expired,

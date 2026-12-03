@@ -1,0 +1,104 @@
+# ECS 公网入口（Caddy 2.6+）
+# - exam.aleedu.com           → 127.0.0.1:3001（/_event WebSocket、/_upload、本体）自动 HTTPS
+# - fireclassroom.nacxa.top   → 127.0.0.1:8900（仅 HTTPS；ESA 源站用 tls internal，避免公网 DNS 不在本机导致 ACME 失败）
+#
+# handle 顺序：更具体的 path 必须写在 catch-all 之前。
+#
+#   cp deploy/Caddyfile.ecs /etc/caddy/Caddyfile
+#   systemctl reload caddy
+
+{
+	email admin@aleedu.com
+}
+
+# ─── 题库 exam.aleedu.com（原 nginx 等价，升级 HTTPS）───
+exam.aleedu.com {
+	encode gzip
+
+	# WebSocket / 事件：保留 Upgrade / Connection，关闭缓冲，长超时
+	handle /_event* {
+		reverse_proxy 127.0.0.1:3001 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up Upgrade {http.request.header.Upgrade}
+			header_up Connection {http.request.header.Connection}
+			flush_interval -1
+			transport http {
+				versions 1.1
+				read_timeout 24h
+				write_timeout 24h
+				dial_timeout 60s
+			}
+		}
+	}
+
+	# 上传
+	handle /_upload* {
+		reverse_proxy 127.0.0.1:3001 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			transport http {
+				versions 1.1
+				read_timeout 10m
+				write_timeout 10m
+				dial_timeout 60s
+			}
+		}
+	}
+
+	# 本体 SPA / 其它（最后兜底）
+	handle {
+		reverse_proxy 127.0.0.1:3001 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			transport http {
+				versions 1.1
+				read_timeout 60s
+				write_timeout 60s
+				dial_timeout 60s
+			}
+		}
+	}
+}
+
+# ─── 消防教室：仅 HTTPS（ESA Full 回源；本机自签）───
+fireclassroom.nacxa.top {
+	tls internal
+	encode gzip
+
+	handle /api* {
+		reverse_proxy 127.0.0.1:8900 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /internal* {
+		reverse_proxy 127.0.0.1:8900 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /health {
+		reverse_proxy 127.0.0.1:8900
+	}
+
+	handle /uploads* {
+		reverse_proxy 127.0.0.1:8900 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /admin* {
+		reverse_proxy 127.0.0.1:8900 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		redir /admin/ 302
+	}
+}

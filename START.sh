@@ -162,7 +162,14 @@ cmd_start() {
   port="$(port_of)"
   (
     cd "$BACKEND_DIR"
-    nohup uv run uvicorn app.main:app --host 0.0.0.0 --port "$port" >>"$LOG_FILE" 2>&1 &
+    # 单 worker + max-requests：1.5G 内存机长时间运行可回收泄漏；日志靠 loguru 滚动，stdout 仅兜底
+    nohup uv run uvicorn app.main:app \
+      --host 0.0.0.0 \
+      --port "$port" \
+      --workers 1 \
+      --limit-max-requests 5000 \
+      --timeout-keep-alive 30 \
+      >>"$LOG_FILE" 2>&1 &
     echo $! >"$PID_FILE"
   )
   echo "已启动 pid=$(cat "$PID_FILE")  port=$port  log=$LOG_FILE"

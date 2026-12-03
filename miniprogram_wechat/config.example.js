@@ -15,7 +15,8 @@ module.exports = {
   appName: '消防教室',
 
   // 生产 API（is_prod=true 时强制使用）
-  baseUrlProd: 'https://fireclassroom.aleedu.com',
+  // 临时域名：仅 HTTPS（Caddy tls + ESA 终结公网证书）
+  baseUrlProd: 'https://fireclassroom.nacxa.top',
 
   // 开发 API（is_prod=false 时默认；真机调试可改成电脑局域网 IP）
   baseUrlDev: 'http://127.0.0.1:8900',

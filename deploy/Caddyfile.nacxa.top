@@ -1,0 +1,8 @@
+# 已并入现网完整入口：Caddyfile.ecs
+# （exam.aleedu.com + fireclassroom.nacxa.top 仅 HTTPS）
+#
+#   sudo cp deploy/Caddyfile.ecs /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+#
+# 安全组须放行 TCP 80（ACME/跳转）+ TCP 443。
+# fireclassroom.nacxa.top：公网 HTTPS（ESA）→ 源站 HTTPS（tls internal）。

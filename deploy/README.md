@@ -14,18 +14,17 @@ LOBN_FireClassroom/
 
 ## 公网（云服务器）
 
-- 域名：`fireclassroom.aleedu.com`
-- `Caddyfile.public`：TLS + `/api` `/internal` → FastAPI `:8900`，`/admin*` → `../frontend_admin/dist`
+- 现网 ECS：`Caddyfile.ecs` → `/etc/caddy/Caddyfile`
+  - `exam.aleedu.com`：HTTPS → `:3001`（`/_event` WebSocket、`/_upload`、本体；path 顺序固定）
+  - `fireclassroom.nacxa.top`：**仅 HTTPS**（`tls internal` 源站 → `:8900`；公网证书由 ESA 终结；安全组须放行 443）
+- 正式域名模板：`Caddyfile.public`（`fireclassroom.aleedu.com`）
 - 也可不经 Caddy 静态托管：有 `frontend_admin/dist` 时 `./START.sh start` 由 API 同进程挂 `/admin/`
-- 总控 `cloud_base_url` = `https://fireclassroom.aleedu.com`
 - 办公室不对云端开入站；总控主动 HTTPS 出站
 - 可选环境变量 `OFFICE_EGRESS_IP`（办公室出口 IP/CIDR）收紧 `/internal/*`
 
-用法（在 `deploy/`）：
-
 ```bash
-# 先确保 ../frontend_admin/dist 已构建
-caddy run --config Caddyfile.public
+sudo cp Caddyfile.ecs /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# 或本地：caddy run --config Caddyfile.public
 ```
 
 ## 内网（办公室）
