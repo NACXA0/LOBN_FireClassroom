@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from tests.helpers_shop import buy_visits
+from tests.helpers_shop import buy_visits, store_path
 
 
 def _hmac_headers(secret: str, method: str, path: str, body: bytes = b"") -> dict:
@@ -48,9 +48,15 @@ async def _relax_booking_rules(client, staff_h):
 
 async def _connect_gate(client, staff_h):
     await client.patch(
-        "/api/admin/rooms/1",
+        store_path("/api/admin/rooms/1"),
         headers=staff_h,
         json={"gate_connected": True, "gate_status": "closed"},
+    )
+    # 里门默认识别-only；测例需要点按开门时打开 tap
+    await client.patch(
+        store_path("/api/admin/stores/1"),
+        headers=staff_h,
+        json={"inner_tap": True, "inner_sense": True, "inner_op": "or"},
     )
 
 
@@ -74,7 +80,7 @@ async def test_button_open_queues_request(client):
 
     # 大门未连时拒绝
     await client.patch(
-        "/api/admin/rooms/1",
+        store_path("/api/admin/rooms/1"),
         headers=staff_h,
         json={"gate_connected": False},
     )
@@ -128,10 +134,11 @@ async def test_require_face_blocks_button(client):
     staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
     await _relax_booking_rules(client, staff_h)
     await _connect_gate(client, staff_h)
+    # 店级 AND：点按前门须有识别目击
     await client.patch(
-        "/api/admin/settings",
+        store_path("/api/admin/stores/1"),
         headers=staff_h,
-        json={"require_face_to_open": True},
+        json={"gate_tap": True, "gate_sense": True, "gate_op": "and"},
     )
     await buy_visits(client, stu_h, visits=3, key="face-req-purchase")
     now = time.time()
@@ -142,15 +149,15 @@ async def test_require_face_blocks_button(client):
     )
     assert book.status_code == 200, book.text
 
-    req = await client.post("/api/door/request", headers=stu_h)
+    req = await client.post("/api/door/request", headers=stu_h, json={"target": "gate"})
     assert req.status_code == 200
     assert req.json()["accepted"] is False
-    assert "人脸" in req.json()["reason"]
+    assert "识别" in req.json()["reason"]
 
     await client.patch(
-        "/api/admin/settings",
+        store_path("/api/admin/stores/1"),
         headers=staff_h,
-        json={"require_face_to_open": False},
+        json={"gate_tap": True, "gate_sense": False, "gate_op": "or"},
     )
 
 
@@ -167,16 +174,22 @@ async def test_settings_and_ops(client):
     p = await client.patch(
         "/api/admin/settings",
         headers=staff_h,
-        json={"face_auto_open": False, "grant_window_lead_sec": 300, "min_notice_minutes": 15},
+        json={"grant_window_lead_sec": 300, "min_notice_minutes": 15},
     )
     assert p.status_code == 200
-    assert p.json()["face_auto_open"] is False
     assert p.json()["min_notice_minutes"] == 15
 
+    # 内部 settings 的 face_auto_open 由店级门策略合成（内门 sense）
+    await client.patch(
+        store_path("/api/admin/stores/1"),
+        headers=staff_h,
+        json={"inner_sense": False, "gate_sense": False},
+    )
     path = "/internal/settings"
     internal = await client.get(path, headers=_hmac_headers(settings.hmac_cloud_secret, "GET", path))
     assert internal.status_code == 200
     assert internal.json()["face_auto_open"] is False
+    assert "door_policy" in internal.json()
 
     health = await client.get("/api/admin/ops/health", headers=staff_h)
     assert health.status_code == 200
@@ -186,12 +199,17 @@ async def test_settings_and_ops(client):
     assert backup.status_code == 200
     assert backup.json()["ok"] is True
 
-    biz = await client.get("/api/admin/business", headers=staff_h)
+    biz = await client.get(store_path("/api/admin/business"), headers=staff_h)
     assert biz.status_code == 200
     assert "week_bookings" in biz.json()
 
     await client.patch(
         "/api/admin/settings",
         headers=staff_h,
-        json={"face_auto_open": True, "grant_window_lead_sec": 600, "min_notice_minutes": 0},
+        json={"grant_window_lead_sec": 600, "min_notice_minutes": 0},
+    )
+    await client.patch(
+        store_path("/api/admin/stores/1"),
+        headers=staff_h,
+        json={"inner_sense": True, "gate_sense": False},
     )

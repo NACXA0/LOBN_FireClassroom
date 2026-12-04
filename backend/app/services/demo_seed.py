@@ -469,12 +469,14 @@ async def ensure_demo_bookings(session: AsyncSession, stores: list[Store], users
         return
     now = time.time()
     day = 86400.0
+    # 近场留给单测预约（+2m～+6h）；演示预约放到 +7d 一带，避免撞测例
+    demo_base = now + 7 * day
     room_id = int(stores[0].room_id or 1)
     uid = int(users[0].id or 0)
     samples = [
-        ("booked", now + 3600, now + 2 * 3600),
-        ("active", now - 1800, now + 1800),
-        ("pending_confirm", now + 4 * 3600, now + 5 * 3600),
+        ("booked", demo_base + 3600, demo_base + 2 * 3600),
+        ("active", demo_base - 1800, demo_base + 1800),
+        ("pending_confirm", demo_base + 4 * 3600, demo_base + 5 * 3600),
         ("done", now - 2 * day, now - 2 * day + 3600),
         ("booked", now - day + 10 * 3600, now - day + 12 * 3600),
     ]

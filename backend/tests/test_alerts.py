@@ -55,9 +55,14 @@ async def test_alert_upsert_idempotent_and_ack_pull(client):
     assert r2.status_code == 200
     assert r2.json()["alert_id"] == alert_id
 
-    # 开发模式店员可无令牌确认（与其它 admin 测试一致）
+    staff = (
+        await client.post("/api/admin/login", json={"username": "admin", "password": "admin123"})
+    ).json()["access_token"]
+    from tests.helpers_shop import store_path
+
     ack = await client.post(
-        f"/api/admin/alerts/{alert_id}/ack",
+        store_path(f"/api/admin/alerts/{alert_id}/ack"),
+        headers={"Authorization": f"Bearer {staff}"},
         json={"state": "acked", "note": "确认日光误报", "reenable_sensor": ""},
     )
     assert ack.status_code == 200

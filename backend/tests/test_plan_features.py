@@ -36,12 +36,12 @@ async def _student(client, code: str):
     return r.json()["access_token"]
 
 
-from tests.helpers_shop import buy_visits
+from tests.helpers_shop import buy_visits, store_path
 
 
 async def _connect_gate(client, staff_h):
     await client.patch(
-        "/api/admin/rooms/1",
+        store_path("/api/admin/rooms/1"),
         headers=staff_h,
         json={"gate_connected": True, "gate_status": "closed"},
     )
@@ -93,7 +93,7 @@ async def test_booking_rejects_date_override_closed(client):
     tz = ZoneInfo("Asia/Shanghai")
     day = (datetime.now(tz) + timedelta(days=2)).strftime("%Y-%m-%d")
     ov = await client.post(
-        "/api/admin/date-overrides",
+        store_path("/api/admin/date-overrides"),
         headers=staff_h,
         json={"day": day, "closed_all_day": True, "note": "test"},
     )
@@ -130,7 +130,7 @@ async def test_shanghai_business_day_bounds(client):
     assert datetime.fromtimestamp(week0, ZoneInfo("Asia/Shanghai")).weekday() == 0
 
     staff_h = {"Authorization": f"Bearer {await _staff(client)}"}
-    biz = await client.get("/api/admin/business", headers=staff_h)
+    biz = await client.get(store_path("/api/admin/business"), headers=staff_h)
     assert biz.status_code == 200
     data = biz.json()
     assert data["timezone"] == "Asia/Shanghai"
@@ -148,7 +148,7 @@ async def test_center_heartbeat_offline_after_2min(client):
     r = await client.post(path, headers=_hmac_headers(settings.hmac_cloud_secret, "POST", path, body), content=body)
     assert r.status_code == 200
 
-    occ = await client.get("/api/admin/occupancy", headers=staff_h)
+    occ = await client.get(store_path("/api/admin/occupancy"), headers=staff_h)
     assert occ.status_code == 200
     assert occ.json()["center_online"] is True
 
@@ -163,7 +163,7 @@ async def test_center_heartbeat_offline_after_2min(client):
         row.ts = time.time() - 181
         await session.commit()
 
-    occ2 = await client.get("/api/admin/occupancy", headers=staff_h)
+    occ2 = await client.get(store_path("/api/admin/occupancy"), headers=staff_h)
     assert occ2.json()["center_online"] is False
 
     health = await client.get("/api/admin/ops/health", headers=staff_h)
@@ -244,7 +244,7 @@ async def test_invoice_request_and_mark(client):
     assert dup.status_code == 409
 
     patch = await client.patch(
-        f"/api/admin/invoices/{invoice_id}",
+        store_path(f"/api/admin/invoices/{invoice_id}"),
         headers=staff_h,
         json={"status": "issued", "note": "ok"},
     )
