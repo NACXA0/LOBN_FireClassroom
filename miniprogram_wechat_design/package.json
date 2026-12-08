@@ -1,0 +1,14 @@
+{
+  "name": "lobn-fireclassroom-miniprogram-design",
+  "private": true,
+  "version": "1.0.0",
+  "description": "消防教室微信小程序 Penpot 设计源文件生成器",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-penpot.mjs",
+    "rebuild": "npm run build"
+  },
+  "dependencies": {
+    "@penpot/library": "^1.3.0"
+  }
+}

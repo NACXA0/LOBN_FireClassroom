@@ -13,6 +13,7 @@
 |------|------|
 | [START.sh](START.sh) | 唯一入口（开发 / 生产同构） |
 | [miniprogram_wechat/](miniprogram_wechat/) | 微信小程序（Tab：消操开门首页 / 教室 / 我的；业务页分包） |
+| [miniprogram_wechat_design/](miniprogram_wechat_design/) | 小程序 Penpot 设计源（`fireclassroom.penpot`，可导入 [Penpot](https://github.com/penpot/penpot)） |
 | [backend/](backend/) | FastAPI：预约 / 次卡订阅 / 验券 / 门禁队列 / 人脸会话中继 / 排行积分 |
 | [frontend_admin/](frontend_admin/) | 管理后台（React · Vite）；生产构建到 `dist/` |
 | [deploy/](deploy/) | 公网 / 内网 Caddyfile |

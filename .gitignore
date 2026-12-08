@@ -13,6 +13,8 @@ frontend_admin/dist/
 
 # 小程序
 miniprogram_wechat/node_modules/
+# Penpot 设计源生成依赖
+miniprogram_wechat_design/node_modules/
 # 本地环境开关（从 config.example.js 复制）；勿提交本机 IP / 生产误配
 miniprogram_wechat/config.js
 

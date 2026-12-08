@@ -1,0 +1,27 @@
+{
+  "$description": "消防教室小程序设计色板，与 miniprogram_wechat/style/common.wxss page 变量对齐",
+  "colors": {
+    "c-bg": { "value": "#f2f7fc", "css": "--c-bg", "note": "页面底色" },
+    "c-wash-top": { "value": "#c9daf0", "css": "--c-wash-top", "note": "顶栏洗染上" },
+    "c-wash-mid": { "value": "#e0edf7", "css": "--c-wash-mid", "note": "顶栏洗染中" },
+    "c-wash-bottom": { "value": "#f2f7fc", "css": "--c-wash-bottom", "note": "顶栏洗染下" },
+    "c-surface": { "value": "#ffffff", "css": "--c-surface", "note": "卡片表面" },
+    "c-surface-high": { "value": "#eef3f9", "css": "--c-surface-high", "note": "抬高表面" },
+    "c-blue": { "value": "#3b6fd9", "css": "--c-blue", "note": "行动蓝" },
+    "c-blue-soft": { "value": "#eef3fc", "css": "--c-blue-soft", "note": "行动蓝浅底" },
+    "c-blue-deep": { "value": "#2456b8", "css": "--c-blue-deep", "note": "行动蓝深 / 主按钮 / Tab 选中" },
+    "c-red": { "value": "#d98472", "css": "--c-red", "note": "美术红（价格点缀，不作按钮底）" },
+    "c-red-soft": { "value": "#fff3f0", "css": "--c-red-soft", "note": "美术红浅底 / 故障门态" },
+    "c-ink": { "value": "#1c2434", "css": "--c-ink", "note": "正文" },
+    "c-muted": { "value": "#5a6578", "css": "--c-muted", "note": "辅助文字" },
+    "c-muted-strong": { "value": "#4a5263", "css": "--c-muted-strong", "note": "加强辅助" },
+    "c-hint": { "value": "#8b95a7", "css": "--c-hint", "note": "提示 / 占位 / Tab 未选" },
+    "c-line": { "value": "#e9edf4", "css": "--c-line", "note": "分割线" },
+    "c-danger": { "value": "#c94a4a", "css": "--c-danger", "note": "危险 / 门禁故障" },
+    "c-ok": { "value": "#0f7a4a", "css": "--c-ok", "note": "成功 / 已签到" },
+    "c-ok-soft": { "value": "#e8f8ef", "css": "--c-ok-soft", "note": "成功浅底" },
+    "c-warn": { "value": "#b45309", "css": "--c-warn", "note": "警告 / 待签到 / 套餐将尽" },
+    "c-warn-soft": { "value": "#fff7ed", "css": "--c-warn-soft", "note": "警告浅底" },
+    "glass-pill": { "value": "#d6e4ff", "css": "--glass-pill", "note": "底栏选中块" }
+  }
+}
